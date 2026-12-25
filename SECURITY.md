@@ -6,4 +6,4 @@
 - News is untrusted text. An agent can be wrong or be fooled, so plain code checks every plan against the risk limits before a paper trade opens.
 - The page listens on 127.0.0.1 only. To show it to others, run `npm run site` behind a web server and never open port 4477 to the internet.
 
-Found a hole? Please use "Report a vulnerability" in the Security tab of this repository, not a public issue.
+Found a hole? Please open an issue that says only that you found one, without the details, and we will arrange a private way to share them.
