@@ -396,7 +396,7 @@ async function meet(why) {
 /** Once a week, after Sunday 18:00 UTC, in its own process so that the price loop never waits for a backtest. */
 function weeklyResearch(now) {
   const week = 7 * 24 * HOUR, sunday = 3 * 24 * HOUR + 18 * HOUR, due = Math.floor((now - sunday) / week) * week + sunday; // 1970-01-04 was a Sunday
-  if (busy.research || running || now < nextResearch || (S.lastResearch ?? 0) >= due) return;
+  if (busy.research || running || now < nextResearch || (S.lastResearch ?? S.started) >= due) return; // a new desk waits for its first Sunday
   busy.research = now; say("code", "all", "Weekly research started.");
   const c = spawn(process.execPath, [at("./research.mjs")], { env: { ...process.env, BOT_DATA: DIR }, windowsHide: true, stdio: ["ignore", "ignore", "pipe"] });
   let err = ""; c.stderr.on("data", (d) => (err += d));

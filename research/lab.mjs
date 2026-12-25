@@ -123,6 +123,7 @@ export async function load(coin, now = Date.now()) {
     // The rate stamped at an hour is paid for the hour before it.
     fund.push(...l.map((x) => [Math.round(x.time / HOUR) * HOUR - HOUR, Number(x.fundingRate)])); from = l.at(-1).time + 1;
     if (l.length < 500) break;
+    await new Promise((ok) => setTimeout(ok, 3000)); // the first run reads years, and the live prices share the exchange's request limit
   }
   writeFileSync(barFile, JSON.stringify(bars)); writeFileSync(fundFile, JSON.stringify(fund));
   const funding = new Map(fund); return { bars, funding, features: features(bars, funding) };

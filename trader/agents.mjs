@@ -161,7 +161,7 @@ export function call(role, data) {
     const timer = setTimeout(() => { c.kill(); reject(new Error("timed out")); }, a.minutes * 6e4);
     c.stdout.on("data", (d) => (out += d)); c.stderr.on("data", (d) => (err += d));
     c.stdin.on("error", () => {});
-    c.on("error", (e) => { clearTimeout(timer); reject(e); });
+    c.on("error", (e) => { clearTimeout(timer); reject(e.code === "ENOENT" ? new Error("Claude Code was not found. Install it, sign in once with the command claude, then start the desk again") : e); });
     c.on("close", (code) => {
       clearTimeout(timer);
       try {
