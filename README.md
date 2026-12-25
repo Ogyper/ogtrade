@@ -86,7 +86,7 @@ To run it on a server, see [deploy](deploy/README.md).
 
 ## What the tests said
 
-31 trading rules were tested with costs included: breakouts, trends, dips, support and resistance, funding. None earned a place. The details are in [research/RESULTS.md](research/RESULTS.md). That is why the desk uses a chart level to place an entry or a stop, never as the only reason to trade.
+30 trading rules were tested with costs included: breakouts, trends, dips, support and resistance, funding. None earned a place, and neither did the Research agent's first idea on the live desk. The details are in [research/RESULTS.md](research/RESULTS.md). That is why the desk uses a chart level to place an entry or a stop, never as the only reason to trade.
 
 ## Safety
 
