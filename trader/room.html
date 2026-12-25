@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ogtrade: AI agents trading live</title>
 <meta name="description" content="Watch a team of AI agents read the news, argue and trade live. Paper money, real prices, every decision public.">
 <meta property="og:title" content="ogtrade: AI agents trading live"><meta property="og:description" content="Watch a team of AI agents read the news, argue and trade live. Paper money, real prices, every decision public."><meta property="og:image" content="https://ogtrade.win/card.png"><meta property="og:url" content="https://ogtrade.win/"><meta name="twitter:card" content="summary_large_image">
@@ -163,22 +163,58 @@ td.num { white-space: nowrap; }
 .track u { position: absolute; top: -3px; width: 2px; height: 14px; margin-left: -1px; background: var(--soft); }
 .track span { position: absolute; font: 12.5px/1 var(--num); font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--soft); }
 .track .low { top: 14px; } .track .high { bottom: 15px; color: var(--ink); }
+.stage { position: relative; flex: 1; min-height: 430px; } .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y; }
+.corner { position: absolute; color: var(--soft); font-size: 13px; pointer-events: none; } .corner b { display: block; font: 600 20px/1.25 var(--num); font-variant-numeric: tabular-nums; color: var(--ink); } .corner b.up { color: var(--up); } .corner b.down { color: var(--down); }
+.corner:nth-of-type(1) { left: 0; top: 0; } .corner:nth-of-type(2) { right: 0; top: 0; text-align: right; } .corner:nth-of-type(3) { left: 0; bottom: 0; } .corner:nth-of-type(4) { right: 0; bottom: 0; text-align: right; }
+.modes { display: flex; gap: 14px; color: var(--soft); font-family: var(--num); } .modes span::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--code); margin-right: 6px; } .modes .on { color: var(--ink); } .modes .on::before { border-color: var(--c); background: var(--c); }
+#now { min-height: 42px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.scope { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-content: center; margin-bottom: 10px; } #radar { width: 100%; max-width: 300px; aspect-ratio: 1; margin: 0 auto; display: block; }
+#target button { font: 600 18px/1.3 var(--num); padding: 0; text-align: left; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; } #target .group { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-top: 1px solid var(--line); } #target .group:first-of-type { margin-top: 8px; }
+#movers { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(82px, 1fr); gap: 4px; overflow-x: auto; scrollbar-width: none; padding: 8px 10px; }
+#movers > div { align-self: center; padding: 0 8px; font-size: 13px; line-height: 1.3; } #movers button { padding: 6px 8px 9px; border-radius: 8px; font: 600 13.5px/1.35 var(--num); font-variant-numeric: tabular-nums; display: grid; grid-template-columns: 1fr auto; gap: 7px 6px; text-align: left; } #movers button:hover { background: var(--raised); }
+#movers i { grid-column: 1 / -1; position: relative; height: 6px; border-radius: 3px; background: var(--floor); } #movers i::after { content: ""; position: absolute; height: 100%; border-radius: 3px; background: var(--c); width: var(--w); left: 50%; transition: width .6s; } #movers i.fall::after { left: auto; right: 50%; }
+.col { display: flex; flex-direction: column; gap: 16px; min-width: 0; } .col > :last-child { flex: 1; }
+.unfold, #nav { display: none; }
 #log { max-height: 480px; overflow-y: auto; }
-.event { display: grid; grid-template-columns: 118px 1fr; gap: 4px 16px; padding: 10px 0; border-top: 1px solid var(--line); }
+.event { display: grid; grid-template-columns: 118px 62px 1fr; gap: 4px 16px; padding: 10px 0; border-top: 1px solid var(--line); }
 .event:first-child { border: 0; }
 .event time { color: var(--soft); font-family: var(--num); font-variant-numeric: tabular-nums; }
-.event p { overflow-wrap: anywhere; } .event b { font-weight: 600; }
-@media (max-width: 1050px) { main, .under, .split { grid-template-columns: minmax(0, 1fr); } #room { grid-row: auto; max-height: 940px; } }
-@media (max-width: 560px) { #eyes span:not(:empty) + span { display: none; } .total { font-size: 36px; } .state { margin-left: 0; text-align: left; } #brand { flex-wrap: wrap; } #brand p { order: 1; width: 100%; margin: 0; } .pots { grid-template-columns: 1fr; gap: 14px; } #table text { font-size: 14px; } #table text.who { font-size: 16px; } #plot { min-height: 400px; } .path { grid-template-columns: minmax(0, 1fr) 195px; } .path.names > span { display: none; } .path.names .rail { grid-column: 2; font-size: 11.5px; } .path p { grid-column: 1 / -1; -webkit-line-clamp: 4; } .rail i:not(:first-child)::before { width: 18px; } .sides { gap: 0 16px; } #curve.big { min-height: 220px; } .trade { grid-template-columns: minmax(0, 1fr) auto; } .trade .track-box { grid-column: 1 / -1; grid-row: 2; } .event { grid-template-columns: 1fr; } .tabs button { padding: 4px 8px; } }
-@media (prefers-reduced-motion: reduce) { #eyes *, #table *, #plot .beat, .typing i, .rail i.now::after { animation: none; } }
+.event > span { font: 600 14px/1.5 var(--num); color: var(--c); } .event p { overflow-wrap: anywhere; } .event b { font-weight: 600; }
+/* Narrow screens show one page at a time, chosen in the bar at the bottom. Long lists start folded. */
+@media (max-width: 1050px) {
+  body { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+  main, .split { grid-template-columns: minmax(0, 1fr); } .stack, .under, .col { display: contents; } .first { order: -1; }
+  body[data-view=live] main section:not([data-v=live]), body[data-view=trades] main section:not([data-v=trades]), body[data-view=markets] main section:not([data-v=markets]), body[data-view=team] main section:not([data-v=team]), body[data-view=news] main section:not([data-v=news]), body:not([data-view=markets]) #strip, body:not([data-view=live]) .fact { display: none !important; }
+  #strip { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 24px; padding: 10px 0 14px; } #strip details { display: none; }
+  #nav { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; inset: auto 0 0; z-index: 4; padding: 6px max(6px, calc(50vw - 300px)) calc(6px + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line); }
+  #nav a { display: grid; justify-items: center; gap: 2px; padding: 5px 0; color: var(--soft); text-decoration: none; font: 600 12.5px/1.2 var(--num); border-radius: 10px; } #nav svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  #nav a[aria-current] { color: var(--ink); background: var(--raised); } #nav a[aria-current] svg { stroke: var(--head); }
+  #toast { bottom: calc(84px + env(safe-area-inset-bottom)); }
+  #room { max-height: none; } #chat { flex: none; height: 320px; }
+  #log { max-height: none; } .fold.cut { max-height: 330px !important; overflow: hidden !important; mask-image: linear-gradient(#000 75%, transparent); } .fold[data-open="1"] { max-height: 70vh !important; overflow-y: auto; } .fold.cut .event p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } .unfold.on { display: block; width: 100%; padding: 12px 0 2px; color: var(--ink); font: 600 14px/1.2 var(--num); }
+}
+@media (min-width: 561px) and (max-width: 1050px) { .scope { grid-template-columns: 300px 1fr; align-items: center; } }
+@media (max-width: 560px) { #eyes span:not(:empty) + span { display: none; } body { padding-top: 12px; } main { gap: 10px; } section { padding: 14px; } .total { font-size: 32px; } header { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 8px 12px; margin-bottom: 12px; } header > :first-child { grid-column: 1 / 3; } .state { grid-area: 1 / 3; font-size: 12.5px; max-width: 150px; } .fact { font-size: 12.5px; } .fact b { font-size: 17px; } #brand { margin-bottom: 10px; } #brand p { display: none; } .pots { gap: 0 12px; } .pot { font-size: 12.5px; } .pot b { font-size: 18px; } .stage { min-height: 330px; } .corner { font-size: 12px; } .corner b { font-size: 17px; } #core .bar { margin-bottom: 8px; } .modes { gap: 10px; font-size: 12.5px; } .scope { grid-template-columns: 150px minmax(0, 1fr); align-items: center; } #target button { font-size: 16px; } #movers { padding: 6px; } #heat { grid-auto-rows: 31px; } #table text { font-size: 14px; } #table text.who { font-size: 16px; } #plot { min-height: 340px; } .path { grid-template-columns: minmax(0, 1fr) 195px; } .path.names > span { display: none; } .path.names .rail { grid-column: 2; font-size: 11.5px; } .path p { grid-column: 1 / -1; -webkit-line-clamp: 4; } .rail i:not(:first-child)::before { width: 18px; } .sides { gap: 0 16px; } #curve.big { min-height: 190px; } .trade { grid-template-columns: minmax(0, 1fr) auto; } .trade .track-box { grid-column: 1 / -1; grid-row: 2; } .event { grid-template-columns: auto 1fr; } .event > div { grid-column: 1 / -1; order: 2; } .event time { order: 1; text-align: right; } .tabs button { padding: 4px 8px; } }
+@media (prefers-reduced-motion: reduce) { #movers i::after { transition: none; } #eyes *, #table *, #plot .beat, .typing i, .rail i.now::after { animation: none; } }
 </style>
 </head>
-<body>
+<body data-view="live">
 <div id="brand"><img src="/icon.svg" alt="" width="34" height="34"><h1>ogtrade</h1><p class="soft">AI agents trade live. You can only watch.</p><div id="eyes" class="push" hidden><svg viewBox="0 0 28 18" width="15" height="10" aria-hidden="true"><path d="M2 9Q14-5 26 9Q14 23 2 9Z"/><circle cx="14" cy="9" r="4.4"/></svg><span></span><span></span></div><div class="tabs" id="lang" role="group" aria-label="Language"></div></div>
 <header id="top"></header>
 <div id="strip" aria-label="The wider market"></div>
 <main>
-  <section class="wide split">
+  <section class="fill" id="core" data-v="live">
+    <div class="bar"><h2>The desk right now</h2><div class="modes push" id="modes"></div></div>
+    <div class="stage"><canvas id="globe" role="img" aria-label="The markets circle Fable. Green and red labels are open trades"></canvas><div class="corner"></div><div class="corner"></div><div class="corner"></div><div class="corner"></div></div>
+    <p id="now"></p>
+  </section>
+  <section class="fill" id="scan" data-v="markets">
+    <div class="bar"><h2>Market radar</h2></div>
+    <div class="scope"><canvas id="radar" role="img" aria-label="Markets on a radar. The further out, the bigger the move in 4 hours"></canvas><div id="target"></div></div>
+    <p class="soft">The further out, the bigger the move in 4 hours.</p>
+  </section>
+  <section class="wide" id="movers" data-v="live" aria-label="Moves in the last hour"></section>
+  <section class="wide split" data-v="trades">
     <div class="fill">
       <div class="bar"><h2>Wallet</h2><div class="tabs" id="ranges" role="group" aria-label="Period"></div><div class="key push" id="key"></div></div>
       <div id="curve" class="big"><div class="tip"></div></div>
@@ -190,30 +226,46 @@ td.num { white-space: nowrap; }
     </div>
   </section>
   <div class="stack grow">
-    <section><h2>Open trades</h2><div id="positions" style="margin-top:4px"></div></section>
-    <section><h2>How far each plan got</h2><div id="paths" style="margin-top:12px"></div></section>
+    <section data-v="live"><h2>Open trades</h2><div id="positions" style="margin-top:4px"></div></section>
+    <section data-v="team"><h2>How far each plan got</h2><div id="paths" class="fold" style="margin-top:12px"></div></section>
   </div>
-  <section class="fill"><div class="bar"><h2>Market heat</h2><span class="soft push">Tap a market for its chart</span></div><div id="heat"></div></section>
-  <section class="fill">
+  <section class="fill" data-v="markets"><div class="bar"><h2>Market heat</h2><span class="soft push">Tap a market for its chart</span></div><div id="heat"></div></section>
+  <section class="fill first" data-v="markets">
     <div class="bar"><div class="tabs" id="coins" role="group" aria-label="Market"></div><div class="tabs" id="frames" role="group" aria-label="Candle size"></div><button class="toggle" id="bands"></button><span class="push soft" id="fresh"></span><span class="num" id="price" style="font-size:20px"></span></div>
     <div id="plot"><div class="tip"></div></div>
-    <p class="reading" id="reading"></p>
+    <div class="fold"><p class="reading" id="reading"></p></div>
   </section>
-  <section id="room">
+  <section id="room" class="first" data-v="team">
     <div class="top"><h2>Team room</h2><svg id="table" viewBox="0 0 460 412" role="img" aria-label="The team as robots. News watch, News, Chart, Coach and Research report to Fable, the Skeptic checks the plans"></svg></div>
     <div class="talk" id="talk"><i></i><p></p><button id="replay">Replay last meeting</button></div>
     <div id="chat" tabindex="0" aria-label="Messages between the agents"></div>
   </section>
-  <section><div class="bar" style="margin-bottom:4px"><h2>Decisions and trades</h2><div class="tabs push" id="kinds" role="group" aria-label="Show"></div></div><div id="log" tabindex="0" aria-label="Decisions and trades, newest first"></div></section>
-  <section><h2>Is the Skeptic right?</h2><div id="skeptic"></div></section>
+  <section data-v="trades"><div class="bar" style="margin-bottom:4px"><h2>Decisions and trades</h2><div class="tabs push" id="kinds" role="group" aria-label="Show"></div></div><div id="log" class="fold" tabindex="0" aria-label="Decisions and trades, newest first"></div></section>
+  <section data-v="team"><h2>Is the Skeptic right?</h2><div id="skeptic" class="fold"></div></section>
   <div class="under">
-    <section><h2>Next meetings</h2><div id="meetings" style="margin:8px 0 20px"></div><h2>News watch</h2><div id="watch" style="margin-top:8px"></div></section>
-    <section><h2>Closed trades</h2><div class="scroll" id="trades"></div><h2 class="gap">Results per setup</h2><div class="scroll" id="setups"></div><h2 class="gap">Next four weeks</h2><div id="calendar" style="margin-top:8px"></div></section>
-    <section><h2>What the team has learned</h2><div id="lessons" style="margin-top:8px"></div>
-      <h2 class="gap">Research lab</h2><div id="lab" style="margin-top:8px"></div></section>
+    <div class="col">
+      <section data-v="team"><h2>Next meetings</h2><div id="meetings" style="margin-top:8px"></div></section>
+      <section data-v="news"><h2>News watch</h2><div id="watch" class="fold" style="margin-top:8px"></div></section>
+    </div>
+    <div class="col">
+      <section data-v="trades"><h2>Closed trades</h2><div class="scroll" id="trades"></div></section>
+      <section data-v="trades"><h2>Results per setup</h2><div class="scroll" id="setups"></div></section>
+      <section data-v="news"><h2>Next four weeks</h2><div id="calendar" class="fold" style="margin-top:8px"></div></section>
+    </div>
+    <div class="col">
+      <section data-v="news"><h2>What the team has learned</h2><div id="lessons" class="fold" style="margin-top:8px"></div></section>
+      <section data-v="news"><h2>Research lab</h2><div id="lab" class="fold" style="margin-top:8px"></div></section>
+    </div>
   </div>
 </main>
 <footer class="soft">Everything here is a test with paper money at real prices. No real order is ever sent. Nothing on this page is advice to buy or sell.</footer>
+<nav id="nav" aria-label="Pages">
+  <a href="#live"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><ellipse cx="12" cy="12" rx="10.5" ry="4" transform="rotate(-24 12 12)"/></svg><span>Live</span></a>
+  <a href="#trades"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-9M15 6h6v6"/></svg><span>Trades</span></a>
+  <a href="#markets"><svg viewBox="0 0 24 24"><path d="M6 3v18M12 5v14M18 3v18M4 8h4v8H4zM10 9h4v6h-4zM16 6h4v9h-4z"/></svg><span>Markets</span></a>
+  <a href="#team"><svg viewBox="0 0 24 24"><path d="M5 8h14v11H5zM12 8V4M9.500 12.500v2M14.500 12.500v2"/></svg><span>Team</span></a>
+  <a href="#news"><svg viewBox="0 0 24 24"><path d="M4 5h12v14H4zM16 9h4v8a2 2 0 0 1-4 0M7 9h6M7 13h6"/></svg><span>Headlines</span></a>
+</nav>
 <div id="toast" role="status"></div>
 <script>
 const $ = (id) => document.getElementById(id), NS = "http://www.w3.org/2000/svg";
@@ -329,7 +381,7 @@ function pulse(m) {
 const nameOf = (k) => T(k === "code" ? "Code" : S.team[k]?.name ?? k), WORK = { news: "is reading the news", chart: "is reading the charts", head: "is weighing the reports", skeptic: "is trying to break the plans", coach: "is reviewing closed trades", research: "is looking for an idea to test", referee: "is attacking a research result" };
 let queue = [], talking = false, turn = 0, idle = 0;
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
-function line(who, text) { $("talk").style.setProperty("--who", `var(--${who === "referee" ? "skeptic" : who})`); $("talk").querySelector("p").textContent = text; }
+function line(who, text) { $("talk").style.setProperty("--who", `var(--${who === "referee" ? "skeptic" : who})`); $("talk").querySelector("p").textContent = $("now").textContent = text; }
 /** Speaks real messages one by one: the seat lights up, a dot travels, the words appear. */
 async function speak(list) {
   queue.push(...list); if (talking) return; talking = true; const mine = ++turn; $("replay").textContent = T("Stop");
@@ -413,7 +465,7 @@ function grid(id, heads, rows, empty) {
 }
 const opened = new Set(); // details the reader opened stay open when the numbers refresh
 const more = (id, title, ...lines) => { const d = el("details", "", el("summary", "", title), ...lines.map((l) => el("p", "", l))); d.open = opened.has(id); d.ontoggle = () => (d.open ? opened.add(id) : opened.delete(id)); return d; };
-const show = (p) => { const b = el("button", "", `${side(p.side)} ${long(p.coin)}`); b.title = T("Show on the price chart"); b.onclick = () => { coin = p.coin; tabs(); chart(); $("plot").scrollIntoView({ block: "center", behavior: "smooth" }); }; return el("div", "what", b, el("div", "soft", POT[p.pot] + (p.leverage ? tt`, ${p.leverage}x` : ""))); };
+const show = (p) => { const b = el("button", "", `${side(p.side)} ${long(p.coin)}`); b.title = T("Show on the price chart"); b.onclick = () => toChart(p.coin); return el("div", "what", b, el("div", "soft", POT[p.pot] + (p.leverage ? tt`, ${p.leverage}x` : ""))); };
 /** Stop on the left, target on the right, entry and live price between them. */
 function track(p) {
   const at = (v) => Math.max(0, Math.min(100, (100 * (v - p.stop)) / (p.target - p.stop))), e = at(p.entry), n = at(p.price), t = el("div", "track"), put = (tag, cls, left, text) => { const x = el(tag, cls, text); if (left > 80) x.style.right = `${100 - left}%`; else x.style.left = `${left}%`; t.append(x); return x; };
@@ -424,7 +476,7 @@ function track(p) {
   put("span", "high", n, tt`Now ${px(p.price)}`);
   return el("div", "track-box", t);
 }
-const name = (p) => { const b = el("button", "", `${side(p.side)} ${short(p.coin)}`); b.style.textDecoration = "underline"; b.style.textUnderlineOffset = "3px"; b.onclick = () => { coin = p.coin; tabs(); chart(); }; return el("td", "", b, el("div", "soft", POT[p.pot] + (p.leverage ? ` ${p.leverage}x` : ""))); };
+const name = (p) => { const b = el("button", "", `${side(p.side)} ${short(p.coin)}`); b.style.textDecoration = "underline"; b.style.textUnderlineOffset = "3px"; b.onclick = () => toChart(p.coin); return el("td", "", b, el("div", "soft", POT[p.pot] + (p.leverage ? ` ${p.leverage}x` : ""))); };
 function desk() {
   $("pots").replaceChildren(...S.pots.map((p) => { const i = el("i"); i.style.width = `${Math.min(100, (100 * p.equity) / p.start)}%`; return el("div", "pot", el("div", "soft", p.label), el("b", "", `$${p.equity.toFixed(2)}`), el("div", "meter", i), el("div", tone(p.equity - p.start) || "soft", p.halted ? "Stopped, lost half" : tt`${usd(p.equity - p.start)} of $${p.start}`)); }));
   const openNet = S.positions.reduce((s, p) => s + p.net, 0), fact = (label, value, cls = "") => el("div", "fact soft", label, el("b", cls || "num", value));
@@ -440,7 +492,7 @@ function desk() {
   heatMap(); paths();
   once("log", [S.chat.length && S.chat.at(-1).t, S.events[0]?.t, kind], activity);
 }
-const toChart = (c) => { coin = c; tabs(); chart(); $("plot").scrollIntoView({ block: "center", behavior: "smooth" }); };
+const toChart = (c) => { coin = c; tabs(); chart(); if (narrow.matches && document.body.dataset.view !== "markets") location.hash = "markets"; else $("plot").scrollIntoView({ block: "center", behavior: "smooth" }); };
 /** Green up, red down, stronger with the size of the move. The number carries the sign, so colour is never alone. */
 function heatMap() {
   once("heat", [S.heat, coin, S.names], () => {
@@ -461,28 +513,100 @@ function paths() {
     $("paths").replaceChildren(el("div", "path names", el("span", "", "Plan"), el("div", "rail", ...STOPS.map(([t]) => el("span", "", t))), el("span", "", "What happened")), ...rows.map((p) => el("div", "path", show(p), rail(p), said(p))));
   });
 }
+/** Globe and radar: every label, bar and dot is live data. Position on the orbit means nothing, colour and size do. */
+const narrow = matchMedia("(max-width: 1050px)"), css = getComputedStyle(document.documentElement), ink = Object.fromEntries(["ink", "soft", "line", "floor", "panel", "raised", "up", "down", "head", "chart", "code", "watch"].map((k) => [k, css.getPropertyValue(`--${k}`).trim()])), face = new Image(); face.src = "/icon.svg";
+const FONT = 'Bahnschrift, "DIN Alternate", "Roboto Condensed", sans-serif'; let spin = 0.6, hits = [];
+const pointedAt = (e) => { const r = $("globe").getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; return hits.findLast((h) => Math.abs(h.x - x) < h.w / 2 + 6 && Math.abs(h.y - y) < 18)?.coin; };
+/** A canvas at the screen's own sharpness, or nothing while it is not shown. */
+function paper(id) {
+  const c = $(id), r = c.getBoundingClientRect(); if (!r.width || r.bottom < 0 || r.top > innerHeight) return null;
+  const k = Math.min(2, devicePixelRatio || 1), w = Math.round(r.width * k), h = Math.round(r.height * k); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  const g = c.getContext("2d"); g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, r.width, r.height); return [g, r.width, r.height];
+}
+function globe(t) {
+  const p = paper("globe"); if (!p) return; const [g, W, H] = p, cx = W / 2, cy = H / 2, R = Math.min(W * 0.27, H * 0.3), lean = 0.38, cl = Math.cos(lean), sl = Math.sin(lean);
+  const at = (x, y, z) => [cx + x * R, cy - (y * cl - z * sl) * R, y * sl + z * cl]; // z towards the viewer
+  const turned = (x, y, z) => at(x * Math.cos(spin) + z * Math.sin(spin), y, z * Math.cos(spin) - x * Math.sin(spin));
+  const ring = (point, color, back, front, width = 1) => { for (const f of [false, true]) { g.beginPath(); let last = null; for (let i = 0; i <= 72; i++) { const q = point((i / 72) * Math.PI * 2); if (last && q[2] >= 0 === f) { g.moveTo(last[0], last[1]); g.lineTo(q[0], q[1]); } last = q; } g.globalAlpha = f ? front : back; g.strokeStyle = color; g.lineWidth = width; g.stroke(); } g.globalAlpha = 1; };
+  const glow = g.createRadialGradient(cx, cy, 0, cx, cy, R * 1.5); glow.addColorStop(0, "rgb(210 142 5 / .26)"); glow.addColorStop(1, "rgb(210 142 5 / 0)"); g.fillStyle = glow; g.fillRect(0, 0, W, H);
+  const ORBIT = [-0.42, 0.3, 1.15], around = (k, a) => { const x = Math.cos(a) * 1.62, z = Math.sin(a) * 1.62; return at(x * Math.cos(ORBIT[k]), x * Math.sin(ORBIT[k]) * 0.8, z); };
+  ORBIT.forEach((_, k) => ring((a) => around(k, a), ink.code, 0.16, 0.5));
+  // Labels: an open trade is green or red with its live result, a waiting plan is amber.
+  const labels = S.heat.map((m, i) => { const k = i % 3, q = around(k, t * (0.07 + k * 0.018) + (Math.floor(i / 3) / Math.ceil((S.heat.length - k) / 3)) * Math.PI * 2 + k), trade = S.positions.filter((x) => x.coin === m.coin), net = trade.reduce((a, x) => a + x.net, 0), plan = S.plans.some((x) => x.coin === m.coin); return { coin: m.coin, x: q[0], y: q[1], z: q[2], trade: trade.length, text: short(m.coin) + (trade.length ? ` ${usd(net)}` : ""), fill: trade.length ? (net < 0 ? ink.down : ink.up) : plan ? ink.head : null }; }).sort((a, b) => a.z - b.z);
+  hits = labels;
+  const label = (l) => {
+    g.font = `600 ${l.trade ? 14 : 12.5}px ${FONT}`; l.w = g.measureText(l.text).width + 18; const h = l.trade ? 24 : 21; l.x = Math.max(l.w / 2 + 1, Math.min(W - l.w / 2 - 1, l.x)); g.globalAlpha = l.fill ? 1 : l.z < 0 ? 0.42 : 1;
+    if (l.trade) { g.strokeStyle = l.fill; g.lineWidth = 1.5; g.setLineDash([3, 5]); g.lineDashOffset = -t * 14; g.beginPath(); g.moveTo(cx, cy); g.lineTo(l.x, l.y); g.stroke(); g.setLineDash([]); }
+    g.beginPath(); g.roundRect(l.x - l.w / 2, l.y - h / 2, l.w, h, h / 2); g.fillStyle = l.fill ?? (l.z < 0 ? ink.raised : ink.ink); g.fill(); if (l.coin === coin) { g.strokeStyle = ink.chart; g.lineWidth = 2; g.stroke(); }
+    g.fillStyle = !l.fill && l.z < 0 ? ink.ink : "#0c1420"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(l.text, l.x, l.y + 0.5); g.globalAlpha = 1;
+  };
+  labels.filter((l) => l.z < 0 && !l.trade).forEach(label);
+  for (let k = 0; k < 6; k++) ring((a) => { const x = Math.cos(a), b = (k / 6) * Math.PI; return turned(x * Math.cos(b), Math.sin(a), x * Math.sin(b)); }, ink.head, 0.1, 0.34);
+  for (const y of [-0.55, 0.55]) ring((a) => turned(Math.cos(a) * Math.sqrt(1 - y * y), y, Math.sin(a) * Math.sqrt(1 - y * y)), ink.head, 0.1, 0.3);
+  g.beginPath(); g.arc(cx, cy, R, 0, 7); g.strokeStyle = ink.head; g.globalAlpha = 0.75; g.lineWidth = 1.5; g.stroke(); g.globalAlpha = 1;
+  // The belt is the real last candles of the chosen market. The gap is between the newest and the oldest one.
+  const bars = (C?.bars ?? []).slice(-46), lo = Math.min(...bars.map((b) => b[3])), hi = Math.max(...bars.map((b) => b[2])), up = (v) => ((v - lo) / (hi - lo || 1) - 0.5) * 1.05, belt = bars.map((b, i) => { const a = (i / bars.length) * Math.PI * 1.88, X = Math.cos(a) * 1.13, Z = Math.sin(a) * 1.13; return { b, i, q: (v) => turned(X, up(v), Z) }; });
+  const candles = (front) => { for (const { b, i, q } of belt) { const o = q(b[1]), c = q(b[4]); if (o[2] >= 0 !== front) continue; const h = q(b[2]), l = q(b[3]); g.globalAlpha = front ? 1 : 0.22; g.strokeStyle = b[4] >= b[1] ? ink.up : ink.down; g.lineWidth = 1; g.beginPath(); g.moveTo(h[0], h[1]); g.lineTo(l[0], l[1]); g.stroke(); g.lineWidth = Math.max(2.5, R * 0.085 * Math.abs(Math.sin(Math.atan2(o[2], (o[0] - cx) / R)))); g.beginPath(); g.moveTo(o[0], o[1]); g.lineTo(c[0], Math.abs(c[1] - o[1]) < 1.5 ? o[1] + 1.5 : c[1]); g.stroke(); if (i === bars.length - 1) { g.globalAlpha = front ? 0.9 : 0.3; g.fillStyle = ink.ink; g.beginPath(); g.arc(c[0], c[1], 3.5, 0, 7); g.fill(); } } g.globalAlpha = 1; };
+  candles(false);
+  // Fable in the middle. The ring fills up until the next meeting and turns during one.
+  const last = S.chat.findLast((m) => m.from === "head")?.t ?? S.started, part = S.running ? 0.3 : Math.max(0.02, Math.min(1, (S.now - last) / (nextMeeting().t - last))), r = R * 0.4, from = S.running ? t * 3 : -Math.PI / 2;
+  g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fillStyle = ink.floor; g.fill(); g.strokeStyle = ink.line; g.lineWidth = 3; g.stroke(); g.beginPath(); g.arc(cx, cy, r, from, from + part * Math.PI * 2); g.strokeStyle = ink.head; g.stroke();
+  if (face.complete && face.naturalWidth) g.drawImage(face, cx - r * 0.72, cy - r * 0.76 + Math.sin(t * 1.6) * 2, r * 1.44, r * 1.44);
+  candles(true); labels.filter((l) => l.z >= 0 || l.trade).forEach(label);
+}
+/** Which open trade or plan is closest to its next price. */
+function aim() {
+  const near = (p, list) => list.map(([v, w]) => ({ p, w, v, d: Math.abs(v / S.px[p.coin] - 1) * 100 })).sort((a, b) => a.d - b.d)[0];
+  return [...S.positions.map((p) => near(p, [[p.stop, "stop"], [p.target, "target"]])), ...S.plans.filter((p) => p.entry.type !== "now").map((p) => near(p, [[p.entry.lo ?? p.entry.hi, "entry"], [p.entry.hi ?? p.entry.lo, "entry"]]))].filter((x) => x && Number.isFinite(x.d)).sort((a, b) => a.d - b.d)[0];
+}
+function radar(t) {
+  const p = paper("radar"); if (!p) return; const [g, W] = p, c = W / 2, R = c - 8, sweep = (t * 0.9) % (Math.PI * 2), lock = aim()?.p.coin;
+  g.strokeStyle = ink.line; g.lineWidth = 1; for (const k of [1 / 3, 2 / 3, 1]) { g.beginPath(); g.arc(c, c, R * k, 0, 7); g.stroke(); } g.beginPath(); g.moveTo(c - R, c); g.lineTo(c + R, c); g.moveTo(c, c - R); g.lineTo(c, c + R); g.stroke();
+  const fan = g.createConicGradient(sweep, c, c); fan.addColorStop(0, "rgb(62 207 214 / 0)"); fan.addColorStop(0.82, "rgb(62 207 214 / 0)"); fan.addColorStop(1, "rgb(62 207 214 / .34)"); g.fillStyle = fan; g.beginPath(); g.arc(c, c, R, 0, 7); g.fill();
+  g.strokeStyle = ink.watch; g.lineWidth = 1.5; g.beginPath(); g.moveTo(c, c); g.lineTo(c + Math.cos(sweep) * R, c + Math.sin(sweep) * R); g.stroke();
+  S.heat.forEach((m, i) => {
+    const move = m.change[1] ?? 0, a = (i / S.heat.length) * Math.PI * 2 + 0.25, d = R * (0.14 + 0.8 * Math.min(1, Math.sqrt(Math.abs(move) / 4))), x = c + Math.cos(a) * d, y = c + Math.sin(a) * d, since = still ? 0 : (((sweep - a) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2), lit = 1 - since / (Math.PI * 2);
+    g.globalAlpha = 0.4 + 0.6 * lit; g.fillStyle = move < 0 ? ink.down : ink.up; g.beginPath(); g.arc(x, y, 3 + 2.5 * lit ** 6, 0, 7); g.fill();
+    if (m.coin === lock) { const s = 9; g.globalAlpha = 1; g.strokeStyle = ink.head; g.lineWidth = 2; g.strokeRect(x - s, y - s, s * 2, s * 2); }
+    g.globalAlpha = m.coin === lock || still ? 1 : Math.max(0, W < 200 ? lit * 8 - 7 : lit * 1.8 - 0.9); g.fillStyle = ink.ink; g.font = `600 11.5px ${FONT}`; g.textBaseline = "middle"; g.textAlign = x > W - 58 ? "right" : "left"; g.fillText(short(m.coin), x + (x > W - 58 ? -13 : 13), y);
+  }); g.globalAlpha = 1;
+}
+let frame = 0;
+function animate(ms) { requestAnimationFrame(animate); if (!S || ms - frame < 32) return; spin += Math.min(100, ms - frame) * 0.00012; frame = ms; globe(ms / 1000); radar(ms / 1000); }
+/** The words and numbers around the globe and the radar, and the strip of last hour's moves. */
+function board() {
+  const net = S.positions.reduce((a, p) => a + p.net, 0), won = S.trades.filter((x) => x.net > 0).length, next = nextMeeting(), corner = (i, title, value, cls) => { const e = document.querySelectorAll(".corner")[i], b = el("b", cls ?? ""); e.replaceChildren(T(title), b); live(b, `corner${i}`, value[0], value[1]); };
+  corner(0, S.running ? "The team meets" : "Next meeting", [next.t, () => (S.running ? T("Now") : clock(next.t))]); corner(1, "Open trades", [net, usd], tone(net));
+  corner(2, "Trades won", [won, () => tt`${won} of ${S.trades.length}`]); corner(3, "Headlines in 1 h", [S.watch.lastHour, (x) => `${Math.round(x)}`]);
+  $("modes").replaceChildren(...[["Watching", !S.running, "watch"], ["Meeting", S.running, "head"], ["In a trade", S.positions.length > 0, "up"]].map(([text, on, c]) => { const e = el("span", on ? "on" : "", text); e.style.setProperty("--c", `var(--${c})`); return e; }));
+  if (still) { globe(1); radar(1); }
+  once("movers", [S.heat.map((m) => m.change[0]), S.names], () => { const at = $("movers").scrollLeft; $("movers").replaceChildren(el("div", "soft", "Last hour, %"), ...S.heat.map((m) => { const v = m.change[0] ?? 0, i = el("i", v < 0 ? "fall" : ""), b = el("button", "", short(m.coin), el("span", tone(v), `${v < 0 ? "−" : "+"}${Math.abs(v).toFixed(2)}`), i); i.style.cssText = `--c:var(--${v < 0 ? "down" : "up"});--w:${Math.min(50, Math.sqrt(Math.abs(v)) * 32)}%`; b.title = long(m.coin); b.onclick = () => toChart(m.coin); return b; })); $("movers").scrollLeft = at; });
+  const a = aim(), kinds = [["Crypto", ["BTC", "ETH", "HYPE"]], ["Index and gold", ["SP500", "GOLD"]]], seen = kinds.flatMap((k) => k[1]), group = (title, has) => { const l = S.heat.filter((m) => has(short(m.coin))), up = l.filter((m) => m.change[1] > 0).length; return el("div", "group", el("span", "soft", title), el("b", "num", tt`${up} of ${l.length} up`)); };
+  const b = a && el("button", "", `${side(a.p.side)} ${long(a.p.coin)}`); if (b) b.onclick = () => toChart(a.p.coin);
+  $("target").replaceChildren(...(a ? [b, el("div", "num", a.w === "stop" ? tt`${a.d.toFixed(1)}% to its stop` : a.w === "target" ? tt`${a.d.toFixed(1)}% to its target` : tt`${a.d.toFixed(1)}% to its entry`)] : [el("div", "soft", "No trade in sight.")]), ...kinds.map(([title, list]) => group(title, (c) => list.includes(c))), group("Stocks", (c) => !seen.includes(c)));
+}
 let kind = "all", range = "all";
 const pick = (id, list, now, set) => $(id).replaceChildren(...list.map(([k, label]) => { const b = el("button", "", label); b.setAttribute("aria-pressed", k === now); b.onclick = () => set(k); return b; }));
 /** What the team decided and what the code did with it, newest first. */
 function activity() {
   pick("kinds", [["all", "All"], ["trade", "Trades"], ["decision", "Decisions"]], kind, (k) => { kind = k; desk(); });
-  const list = [], who = (e) => tt`${side(e.side)} ${short(e.coin)}, ${POT[e.pot]}`, add = (t, k, head, text, cls, ...rest) => list.push({ t, k, head, text, cls, rest });
+  const list = [], who = (e) => tt`${side(e.side)} ${short(e.coin)}, ${POT[e.pot]}`, add = (t, k, tag, color, head, text, cls, ...rest) => list.push({ t, k, tag, color, head, text, cls, rest });
   for (const e of S.events) {
-    if (e.type === "open") add(e.t, "trade", tt`Opened ${who(e)}${e.leverage ? ` ${e.leverage}x` : ""}`, tt`At ${px(e.price)} for $${e.notional.toFixed(0)}. Stop ${px(e.stop)}, target ${px(e.target)}.`);
-    else if (e.type === "close") add(e.t, "trade", tt`Closed ${who(e)}`, tt`${px(e.entry)} to ${px(e.price)}, ${e.r.toFixed(2)} R. Reason: ${e.why}.`, tone(e.net), usd(e.net));
-    else if (e.type === "stop moved") add(e.t, "trade", tt`Moved the stop on ${short(e.coin)}, ${POT[e.pot]}`, e.what);
-    else if (e.type === "plan") add(e.t, "decision", tt`New plan: ${who(e)}`, tt`Entry ${e.entry.type === "now" ? "now" : tt`${px(e.entry.lo)} to ${px(e.entry.hi)}`}, stop ${px(e.stop)}, target ${px(e.target)}. Accepted by the Skeptic.`);
-    else if (e.type === "plan dropped" || e.type === "plan cancelled") add(e.t, "decision", tt`${e.type === "plan dropped" ? "Dropped" : "Cancelled"} the ${short(e.coin)} plan, ${POT[e.pot]}`, e.what);
-    else if (e.type === "alert") add(e.t, "decision", "News watch woke the team", tt`${e.what}. ${e.why}`);
-    else if (e.type === "limit") add(e.t, "trade", "Loss limit", e.what, "down");
+    if (e.type === "open") add(e.t, "trade", "Open", "chart", tt`Opened ${who(e)}${e.leverage ? ` ${e.leverage}x` : ""}`, tt`At ${px(e.price)} for $${e.notional.toFixed(0)}. Stop ${px(e.stop)}, target ${px(e.target)}.`);
+    else if (e.type === "close") add(e.t, "trade", e.net > 0 ? "Win" : "Loss", e.net > 0 ? "up" : "down", tt`Closed ${who(e)}`, tt`${px(e.entry)} to ${px(e.price)}, ${e.r.toFixed(2)} R. Reason: ${e.why}.`, tone(e.net), usd(e.net));
+    else if (e.type === "stop moved") add(e.t, "trade", "Moved", "head", tt`Moved the stop on ${short(e.coin)}, ${POT[e.pot]}`, e.what);
+    else if (e.type === "plan") add(e.t, "decision", "Plan", "head", tt`New plan: ${who(e)}`, tt`Entry ${e.entry.type === "now" ? "now" : tt`${px(e.entry.lo)} to ${px(e.entry.hi)}`}, stop ${px(e.stop)}, target ${px(e.target)}. Accepted by the Skeptic.`);
+    else if (e.type === "plan dropped" || e.type === "plan cancelled") add(e.t, "decision", "Drop", "soft", tt`${e.type === "plan dropped" ? "Dropped" : "Cancelled"} the ${short(e.coin)} plan, ${POT[e.pot]}`, e.what);
+    else if (e.type === "alert") add(e.t, "decision", "Alarm", "watch", "News watch woke the team", tt`${e.what}. ${e.why}`);
+    else if (e.type === "limit") add(e.t, "trade", "Limit", "down", "Loss limit", e.what, "down");
   }
   for (const m of S.chat) {
-    if (m.from === "head") add(m.t, "decision", m.data?.plans.length ? tt`Fable proposed ${m.data.plans.length} ${m.data.plans.length === 1 ? "plan" : "plans"}` : "Fable decided: no new trade", m.text);
-    if (m.from === "skeptic") for (const v of m.data?.verdicts ?? []) if (!v.accept) add(m.t, "decision", tt`Skeptic rejected ${side(v.side)} ${short(v.coin)}, ${POT[v.pot]}`, v.why);
-    if (m.from === "code" && m.text.startsWith("Refused")) add(m.t, "decision", "Broke a risk rule", m.text);
+    if (m.from === "head") add(m.t, "decision", "Fable", "head", m.data?.plans.length ? tt`Fable proposed ${m.data.plans.length} ${m.data.plans.length === 1 ? "plan" : "plans"}` : "Fable decided: no new trade", m.text);
+    if (m.from === "skeptic") for (const v of m.data?.verdicts ?? []) if (!v.accept) add(m.t, "decision", "No", "skeptic", tt`Skeptic rejected ${side(v.side)} ${short(v.coin)}, ${POT[v.pot]}`, v.why);
+    if (m.from === "code" && m.text.startsWith("Refused")) add(m.t, "decision", "Rule", "down", "Broke a risk rule", m.text);
   }
   const l = list.filter((x) => kind === "all" || x.k === kind).sort((a, b) => b.t - a.t);
-  $("log").replaceChildren(...(l.length ? l.map((x) => el("div", "event", el("time", "", tt`${date(x.t)}, ${clock(x.t)}`), el("div", "", el("b", "", x.head), x.rest.length ? el("b", `num ${x.cls}`, ` ${x.rest[0]}`) : null, el("p", "soft", x.text)))) : [el("p", "empty", kind === "trade" ? "No trade yet." : "No decision yet.")]));
+  $("log").replaceChildren(...(l.length ? l.map((x) => { const tag = el("span", "", x.tag); tag.style.setProperty("--c", `var(--${x.color})`); return el("div", "event", el("time", "", tt`${date(x.t)}, ${clock(x.t)}`), tag, el("div", "", el("b", "", x.head), x.rest.length ? el("b", `num ${x.cls}`, ` ${x.rest[0]}`) : null, el("p", "soft", x.text))); }) : [el("p", "empty", kind === "trade" ? "No trade yet." : "No decision yet.")]));
 }
 function under() {
   $("meetings").replaceChildren(...S.meetings.map((m) => el("div", "day", el("b", "num", clock(m.t)), el("div", "", m.extra ? "Extra, asked for by Fable" : cap(T(m.name)), el("div", "soft", tt`${date(m.t)}, in ${away(m.t - S.now)}${m.extra ? tt`. ${m.name}` : ""}`)))));
@@ -512,7 +636,8 @@ function hover(box, W, n, x, text) {
   s.onpointerleave = () => { tip.style.display = "none"; line.setAttribute("visibility", "hidden"); };
 }
 function curve() {
-  const box = $("curve"), W = box.clientWidth, H = box.clientHeight, since = { day: S.now - 864e5, week: S.now - 7 * 864e5, all: 0 }[range], d = [...S.curve.filter((p) => p[0] >= since), [S.now, S.equity, S.hold]], v = d.flatMap((p) => [p[1], p[2]]), pad = Math.max(1, (Math.max(...v) - Math.min(...v)) * 0.12), lo = Math.min(...v) - pad, hi = Math.max(...v) + pad;
+  const box = $("curve"); if (!box.clientWidth) return; // not on this page
+  const W = box.clientWidth, H = box.clientHeight, since = { day: S.now - 864e5, week: S.now - 7 * 864e5, all: 0 }[range], d = [...S.curve.filter((p) => p[0] >= since), [S.now, S.equity, S.hold]], v = d.flatMap((p) => [p[1], p[2]]), pad = Math.max(1, (Math.max(...v) - Math.min(...v)) * 0.12), lo = Math.min(...v) - pad, hi = Math.max(...v) + pad;
   pick("ranges", [["day", "24 hours"], ["week", "7 days"], ["all", "All"]], range, (k) => { range = k; curve(); });
   $("key").replaceChildren(...[["Team", "var(--head)"], ["Just holding all 11", "var(--code)"]].map(([t, c]) => { const i = el("i"); i.style.background = c; return el("span", "", i, t); }));
   box.querySelector("svg")?.remove(); const s = svg("svg", { viewBox: `0 0 ${W} ${H}` }), R = W - 52, x = (i) => (d.length < 2 ? R : (i / (d.length - 1)) * R), y = (p) => H - 22 - ((p - lo) / (hi - lo)) * (H - 34); x.invert = (X) => Math.round((X / R) * (d.length - 1));
@@ -552,7 +677,8 @@ function indicators(all) {
 $("bands").onclick = () => { bands = !bands; draw(); };
 function draw() {
   $("bands").textContent = T(bands ? "Hide bands and RSI" : "Show bands and RSI");
-  const box = $("plot"), W = box.clientWidth, full = box.clientHeight, H = bands ? full - 92 : full; box.querySelector("svg")?.remove();
+  const box = $("plot"); if (!box.clientWidth) return;
+  const W = box.clientWidth, full = box.clientHeight, H = bands ? full - 92 : full; box.querySelector("svg")?.remove();
   const s = svg("svg", { viewBox: `0 0 ${W} ${full}` }); box.append(s);
   if (!C) { s.append(svg("text", { x: 12, y: 24 }, "Candles load at the next price update.")); return; }
   const live = S.px[coin], all = [...C.bars, ...(C.live ?? []).map((r) => [...r])]; if (C.live?.length) { const l = all.at(-1); l[4] = live; l[2] = Math.max(l[2], live); l[3] = Math.min(l[3], live); }
@@ -593,14 +719,32 @@ async function poll() {
   try {
     const r = await fetch(`/api/state?v=${S?.v ?? ""}${TURKISH ? "&lang=tr" : ""}&who=${WHO}`); if (!r.ok) throw 0; S = { ...S, ...(await r.json()) }; // the public site leaves out the slow parts this page already holds
     if (TURKISH && S.translated !== prev.translated) { const m = await fetch("/api/tr"); if (m.ok) { Object.assign(MAP, await m.json()); prev.translated = S.translated; again(); } }
-    header(); eyes(); table(); strip(); chat(); typing(); status(); toasts(); desk(); under();
+    header(); eyes(); table(); strip(); chat(); typing(); status(); toasts(); desk(); under(); board(); folds();
     price();
     $("fresh").textContent = S.now - S.lastTick < 6e4 ? tt`Live, ${Math.max(0, Math.round((S.now - S.lastTick) / 1000))} s old` : T("Prices are not updating");
     if (!C || Date.now() - C.at > 14e3) await chart(); else if (!$("plot").querySelector("svg:hover")) draw();
   } catch { if (S) { S.status = "The desk is not answering. Trying again."; header(); } else $("top").textContent = T("The desk is not answering. Trying again."); }
   setTimeout(poll, 5000);
 }
-addEventListener("resize", () => { if (S) { draw(); curve(); } });
+addEventListener("resize", () => { if (S) { draw(); curve(); folds(); } });
+$("globe").onclick = (e) => { const c = pointedAt(e); if (c) toChart(c); };
+$("globe").onpointermove = (e) => { $("globe").style.cursor = pointedAt(e) ? "pointer" : "grab"; if (e.buttons) spin += e.movementX * 0.008; };
+
+/** One page at a time on narrow screens. The address keeps it, so the back button works. */
+const VIEWS = ["live", "trades", "markets", "team", "news"];
+function view() {
+  const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "live", moved = document.body.dataset.view !== v; document.body.dataset.view = v;
+  for (const a of $("nav").children) if (a.hash === `#${v}`) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+  if (moved && narrow.matches) scrollTo(0, 0); if (S) { draw(); curve(); folds(); const c = $("chat"); c.scrollTop = c.scrollHeight; }
+}
+addEventListener("hashchange", view);
+/** Long lists are cut on narrow screens, with a button that shows the rest. */
+function folds() {
+  for (const f of document.querySelectorAll(".fold")) {
+    let b = f.nextElementSibling; if (!b?.classList.contains("unfold")) { b = el("button", "unfold"); f.after(b); b.onclick = () => { f.dataset.open = f.dataset.open ? "" : "1"; folds(); if (!f.dataset.open) f.parentElement.scrollIntoView({ block: "start" }); }; }
+    const long = f.scrollHeight > 380; f.classList.toggle("cut", long && !f.dataset.open); b.classList.toggle("on", long); b.textContent = T(f.dataset.open ? "Show less" : "Show all"); b.setAttribute("aria-expanded", !!f.dataset.open);
+  }
+}
 /** The switch loads the page again, so every text is drawn in the new language. */
 async function start() {
   $("lang").append(...[["en", "EN", "English"], ["tr", "TR", "Türkçe"]].map(([k, label, full]) => { const b = document.createElement("button"); b.textContent = label; b.lang = k; b.setAttribute("aria-label", full); b.setAttribute("aria-pressed", TURKISH === (k === "tr")); b.onclick = () => { localStorage.setItem("lang", k); location.reload(); }; return b; }));
@@ -610,7 +754,7 @@ async function start() {
     for (const e of document.querySelectorAll("[aria-label]")) e.setAttribute("aria-label", T(e.getAttribute("aria-label")));
     for (const k in POT) POT[k] = T(POT[k]);
   }
-  tabs(); poll();
+  tabs(); view(); poll(); if (!still) requestAnimationFrame(animate);
 }
 start();
 </script>

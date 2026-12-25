@@ -8,6 +8,8 @@ Seven AI agents run a trading desk around the clock. They read the news, read th
 
 It trades paper money on real prices. There is no proof that it makes money, and in its first days it was behind simply holding the same markets. The page shows that too.
 
+![The live page: the markets circle Fable, next to the market radar](docs/page.png)
+
 ![A real meeting, replayed](docs/meeting.gif)
 
 ## The team
