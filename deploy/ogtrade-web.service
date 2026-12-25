@@ -1,0 +1,37 @@
+# The public, watch-only site. It holds no login and only one number, the visit count: it can only ask the bot's page on this machine and answer visitors.
+[Unit]
+Description=ogtrade.win public site
+After=perp-trader.service
+
+[Service]
+DynamicUser=yes
+StateDirectory=ogtrade-web
+WorkingDirectory=/opt/trader
+ExecStart=/usr/bin/node trader/public.mjs
+Restart=always
+RestartSec=5
+MemoryMax=300M
+CPUWeight=20
+OOMScoreAdjust=900
+TasksMax=64
+LimitNOFILE=8192
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+SystemCallFilter=@system-service
+InaccessiblePaths=/opt/trader/data -/var/lib/trader
+IPAddressDeny=any
+IPAddressAllow=localhost
+
+[Install]
+WantedBy=multi-user.target

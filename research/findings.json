@@ -1,0 +1,10 @@
+{
+  "trials": 30,
+  "results": [
+    { "name": "Trend and breakout rules (7)", "verdict": "Rejected", "result": "Seven trend and breakout rules on hourly prices. None passed after costs." },
+    { "name": "Support and resistance (8 setups, two time scales)", "verdict": "Rejected", "result": "Bounces, rejects and breaks at measured levels lost 0.03 to 0.19 R per trade on 1 h bars and 0.63 to 0.88 R on 5 min bars after costs." },
+    { "name": "Short when funding is extremely high (BTC, ETH)", "verdict": "Rejected", "result": "Funding above 95% of its last 90 days, from 2023 to 2026: the short lost 0.53% per trade over 24 h (211 trades) and 0.97% over 72 h (111 trades). High funding alone is no reason to short." },
+    { "name": "Long when funding is extremely low (BTC, ETH)", "verdict": "Rejected", "result": "Funding below 5% of its last 90 days: -0.02% per trade over 24 h (228 trades) and +0.08% over 72 h (137 trades). No measurable effect." },
+    { "name": "Days around a big lock-up release", "verdict": "Main test failed, base rate only", "result": "45 large US IPOs from 2012 to 2026, stock minus QQQ. From 2 days before to 1 day after the release: -2.2% on average, median -1.4%, down in 26 of 45, not significant and positive in the older half. From 11 to 2 trading days before: -4.8% on average, median -5.3%, down in 30 of 45, half of the cases between -9.6% and +1.4%. That second number is probably too strong: releases with a date found in the news averaged -7.0%, the 10 with a calculated date about +3%, so falls are easier to find. The 10 days after: no effect. SPCX itself rose against QQQ in all three windows at its August 2026 release." }
+  ]
+}

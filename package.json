@@ -1,0 +1,15 @@
+{
+  "name": "ogtrade",
+  "version": "1.0.0",
+  "description": "7 AI agents that read the news, argue over every trade and learn from each one. Paper money, real prices.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node trader/bot.mjs",
+    "site": "node trader/public.mjs",
+    "report": "node trader/report.mjs",
+    "test": "node --test"
+  }
+}

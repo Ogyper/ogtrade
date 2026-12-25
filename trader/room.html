@@ -1,0 +1,618 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ogtrade: AI agents trading live</title>
+<meta name="description" content="Watch a team of AI agents read the news, argue and trade live. Paper money, real prices, every decision public.">
+<meta property="og:title" content="ogtrade: AI agents trading live"><meta property="og:description" content="Watch a team of AI agents read the news, argue and trade live. Paper money, real prices, every decision public."><meta property="og:image" content="https://ogtrade.win/card.png"><meta property="og:url" content="https://ogtrade.win/"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<style>
+:root {
+  color-scheme: dark;
+  --floor: #111928; --panel: #182234; --raised: #202c42; --line: #2c3a54;
+  --ink: #eaf0fa; --soft: #a3b1c9; --up: #3ecf8e; --down: #ff7b7b;
+  --news: #e76624; --chart: #338ced; --head: #d28e05; --skeptic: #e24d8b; --coach: #00a888; --research: #9887ef; --watch: #3ecfd6; --code: #7d8ca8;
+  --num: Bahnschrift, "DIN Alternate", "Roboto Condensed", sans-serif;
+}
+* { box-sizing: border-box; margin: 0; }
+body { background: var(--floor); color: var(--ink); font: 14px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; padding: 20px clamp(12px, 2vw, 32px) 48px; }
+h2 { font: 600 17px/1.2 var(--num); }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--chart); outline-offset: 2px; border-radius: 4px; }
+.num { font-family: var(--num); font-variant-numeric: tabular-nums; }
+.soft { color: var(--soft); } .up { color: var(--up); } .down { color: var(--down); }
+
+header { display: flex; flex-wrap: wrap; gap: 12px 40px; align-items: flex-end; margin-bottom: 14px; }
+#brand { display: flex; align-items: center; gap: 4px 12px; margin-bottom: 18px; } #brand h1 { font: 700 24px/1 var(--num); } #brand p { margin-left: 6px; }
+footer { margin-top: 20px; max-width: 75ch; }
+.total { font: 600 46px/1 var(--num); font-variant-numeric: tabular-nums; }
+.fact b { display: block; font: 600 20px/1.3 var(--num); font-variant-numeric: tabular-nums; }
+.state { margin-left: auto; text-align: right; }
+.lamp { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--up); margin-right: 7px; }
+.lamp.bad { background: var(--down); }
+#strip { display: flex; flex-wrap: wrap; gap: 6px 30px; padding: 10px 0 16px; border-top: 1px solid var(--line); }
+#strip div { white-space: nowrap; } #strip b { font: 600 14px/1.4 var(--num); font-variant-numeric: tabular-nums; margin: 0 6px; }
+#strip details { flex-basis: 100%; } #strip details p { max-width: 100ch; margin-top: 4px; }
+.talk { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: start; min-height: 76px; padding: 4px 18px 12px; }
+.talk i { width: 9px; height: 9px; border-radius: 50%; margin-top: 7px; background: var(--who, var(--code)); }
+.talk p { overflow-wrap: anywhere; } .talk button { color: var(--soft); text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+.typing { display: flex; gap: 8px; align-items: center; margin-top: 12px; padding-left: 14px; border-left: 3px solid var(--who); color: var(--soft); }
+.typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--who); animation: hop 1.1s infinite; } .typing i:nth-of-type(2) { animation-delay: .15s; } .typing i:nth-of-type(3) { animation-delay: .3s; }
+@keyframes hop { 0%, 60%, 100% { transform: none; opacity: .5; } 30% { transform: translateY(-5px); opacity: 1; } }
+#toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); display: grid; gap: 8px; z-index: 5; width: min(520px, calc(100vw - 24px)); }
+#toast div { background: var(--raised); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; box-shadow: 0 10px 30px rgb(0 0 0 / .45); }
+
+main { display: grid; gap: 16px; grid-template-columns: minmax(0, 1.55fr) minmax(360px, 1fr); }
+section { background: var(--panel); border-radius: 14px; padding: 16px 18px; min-width: 0; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-bottom: 12px; }
+.tabs button { white-space: nowrap; }
+.tabs { display: flex; max-width: 100%; overflow-x: auto; gap: 2px; background: var(--floor); border-radius: 9px; padding: 3px; }
+.tabs button { padding: 4px 12px; border-radius: 7px; color: var(--soft); font-family: var(--num); }
+.tabs button[aria-pressed=true] { background: var(--raised); color: var(--ink); }
+.push { margin-left: auto; }
+#eyes { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--soft); white-space: nowrap; } #eyes[hidden] { display: none; }
+#eyes b { color: var(--ink); font: 600 1em var(--num); } #eyes b + b, #eyes span + span:not(:empty) { margin-left: 4px; } #eyes b { display: inline-block; }
+#eyes path { fill: none; stroke: var(--watch); stroke-width: 2; } #eyes circle { fill: var(--watch); animation: glance 7s infinite; } #eyes svg { animation: blink 7s infinite; }
+@keyframes glance { 0%, 30%, 100% { transform: none; } 34%, 48% { transform: translateX(-4px); } 52%, 66% { transform: translateX(4px); } 70% { transform: none; } }
+@keyframes blink { 0%, 84%, 90%, 100% { transform: none; } 87% { transform: scaleY(.1); } }
+
+#plot { position: relative; flex: 1; min-height: 560px; }
+#plot svg, #curve svg { display: block; width: 100%; height: 100%; } #plot svg { position: absolute; inset: 0; }
+.tip { position: absolute; pointer-events: none; background: var(--raised); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: 12.5px; white-space: pre; display: none; z-index: 2; }
+svg text { font-family: var(--num); font-size: 12px; fill: var(--soft); }
+.reading { margin-top: 10px; color: var(--soft); max-width: 78ch; }
+.reading b { color: var(--ink); font-weight: 600; }
+
+#room { display: flex; flex-direction: column; padding: 0; overflow: hidden; max-height: 900px; }
+#room .top { padding: 16px 18px 0; }
+#table { display: block; width: 100%; max-height: 440px; }
+#table .wire { stroke: var(--who); stroke-opacity: .5; stroke-width: 1.5; stroke-dasharray: 2 8; stroke-linecap: round; fill: none; animation: flow 2.6s linear infinite; }
+#table .wire.busy { stroke-opacity: 1; stroke-width: 2.5; animation-duration: .7s; }
+@keyframes flow { to { stroke-dashoffset: -20; } }
+#plot .beat { animation: beat 2.2s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes beat { from { transform: scale(1); opacity: .8; } to { transform: scale(3.6); opacity: 0; } }
+#table .bot > g { animation: bob 4.6s ease-in-out infinite; animation-delay: var(--d); }
+#table .shell { fill: var(--raised); stroke: var(--who); stroke-width: 2; transition: fill .4s; }
+#table .face { fill: #0a111d; } #table .lit { fill: var(--who); } #table .edge { fill: none; stroke: var(--who); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+#table .shade { fill: #0a111d; opacity: .55; transform-box: fill-box; transform-origin: center; animation: shade 4.6s ease-in-out infinite; animation-delay: var(--d); }
+#table .eyes { transition: transform .35s ease-out; } #table .eye { fill: var(--who); transform-box: fill-box; transform-origin: center; animation: blink 5.2s infinite; animation-delay: var(--d); }
+#table .mouth rect { fill: var(--who); transform-box: fill-box; transform-origin: center; transform: scaleY(.25); }
+#table .orbit { fill: none; stroke: var(--who); stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: 34 54; opacity: 0; transition: opacity .4s; transform-box: fill-box; transform-origin: center; }
+#table .busy .orbit { opacity: 1; animation: spin 2.2s linear infinite; } #table .busy .shell, #table .talk .shell { fill: color-mix(in oklab, var(--who) 24%, var(--raised)); }
+#table .busy > g { animation-duration: 1.3s; } #table .busy .eyes { animation: scan 1.5s ease-in-out infinite; }
+#table .talk .mouth rect { animation: speak .42s ease-in-out infinite alternate; } #table .talk .mouth rect:nth-child(2) { animation-delay: -.2s; } #table .talk .mouth rect:nth-child(3) { animation-delay: -.33s; }
+#table .bubble { fill: var(--who); animation: rise 2.8s ease-in infinite; } #table .wave { animation: wave 2.4s ease-out infinite; } #table .wave + .wave { animation-delay: .35s; }
+#table .hot { fill: none; stroke: var(--head); stroke-width: 3; stroke-linecap: round; } #table .ring { fill: none; stroke: var(--line); stroke-width: 3; }
+#table text.who { fill: var(--ink); font-size: 15px; font-weight: 600; } #table text.when { fill: var(--ink); font-size: 24px; font-weight: 600; }
+@keyframes bob { 50% { transform: translateY(-5px); } } @keyframes shade { 50% { transform: scaleX(.8); opacity: .35; } }
+@keyframes blink { 0%, 93%, 100% { transform: none; } 96% { transform: scaleY(.1); } }
+@keyframes scan { 0%, 100% { transform: translateX(-5px); } 50% { transform: translateX(5px); } } @keyframes spin { to { transform: rotate(360deg); } }
+@keyframes speak { from { transform: scaleY(.25); } to { transform: scaleY(1); } }
+@keyframes rise { 0% { transform: translateY(0); opacity: 0; } 25% { opacity: 1; } 100% { transform: translateY(-15px); opacity: 0; } } @keyframes wave { 0%, 100% { opacity: .15; } 40% { opacity: 1; } }
+#chat { overflow-y: auto; padding: 8px 18px 18px; flex: 1; min-height: 260px; border-top: 1px solid var(--line); }
+.msg { padding: 11px 0 11px 14px; border-left: 3px solid var(--who); margin-top: 12px; }
+.msg .from { font: 600 14px/1.3 var(--num); display: flex; gap: 8px; }
+.msg .from time { margin-left: auto; font-weight: 400; color: var(--soft); }
+.msg p { margin-top: 3px; overflow-wrap: anywhere; }
+.msg.code { padding: 3px 0 3px 14px; margin-top: 8px; color: var(--soft); font-size: 13px; }
+.msg.code .from { display: none; }
+.msg details { margin-top: 7px; font-size: 13px; }
+summary { cursor: pointer; color: var(--soft); }
+.item { padding: 8px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.item:last-child { border: 0; }
+.item p { color: var(--soft); }
+
+.pots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 22px; }
+.pot b { font: 600 22px/1.3 var(--num); font-variant-numeric: tabular-nums; }
+.meter { height: 6px; border-radius: 3px; background: var(--floor); margin: 6px 0; overflow: hidden; }
+.meter i { display: block; height: 100%; border-radius: 3px; background: var(--soft); }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+th { text-align: left; font-weight: 400; color: var(--soft); padding: 4px 12px 6px 0; white-space: nowrap; }
+td { padding: 7px 12px 7px 0; border-top: 1px solid var(--line); vertical-align: top; }
+td.num { white-space: nowrap; }
+.under { grid-column: 1 / -1; display: grid; gap: 16px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.gap { margin-top: 20px; }
+.day { display: grid; grid-template-columns: 62px 1fr; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+.day:first-of-type { border: 0; }
+#curve { position: relative; height: 210px; }
+.key { display: flex; gap: 16px; font-size: 13px; color: var(--soft); }
+.key i { display: inline-block; width: 16px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+.stack { display: grid; gap: 16px; align-content: start; min-width: 0; }
+.stack > :last-child { height: 100%; } .stack.grow { grid-template-rows: auto 1fr; align-content: stretch; }
+#heat { flex: 1; display: grid; grid-template: auto / minmax(84px, 1.2fr) repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(34px, 1fr); gap: 3px; }
+#heat span { color: var(--soft); font-size: 13px; text-align: center; padding-bottom: 3px; }
+#heat button { text-align: left; font: 600 14.5px/1.2 var(--num); padding: 0 6px 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #heat button[aria-pressed=true] { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
+#heat b { display: grid; place-items: center; font: 600 14.5px/1 var(--num); font-variant-numeric: tabular-nums; border-radius: 4px; background: color-mix(in oklab, var(--c, var(--raised)) var(--k, 0%), var(--raised)); transition: background-color .6s; }
+.path { display: grid; grid-template-columns: 128px 230px minmax(0, 1fr); gap: 4px 20px; align-items: center; padding: 11px 0; border-top: 1px solid var(--line); }
+.path.names { border: 0; padding: 0 0 6px; color: var(--soft); font-size: 13px; }
+.path .what button { text-align: left; font: 600 15px/1.3 var(--num); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
+.path p { overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.rail { display: grid; grid-template-columns: repeat(5, 1fr); justify-items: center; position: relative; }
+.rail i { position: relative; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--line); background: var(--panel); z-index: 1; display: grid; place-items: center; font: 600 12px/1 var(--num); font-style: normal; color: var(--floor); }
+.rail i:not(:first-child)::before { content: ""; position: absolute; right: 18px; width: 30px; top: 7px; height: 2px; background: var(--line); }
+.rail i.on { background: var(--c); border-color: var(--c); } .rail i.on:not(:first-child)::before { background: var(--c); }
+.rail i.stop { background: var(--down); border-color: var(--down); }
+.rail i.now { border-color: var(--head); } .rail i.now::after { content: ""; position: absolute; inset: 2px; border-radius: 50%; background: var(--head); animation: glow 1.8s ease-in-out infinite; }
+@keyframes glow { 50% { opacity: .25; } }
+.sides { display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; margin-top: 10px; }
+.sides .big { font: 600 30px/1.2 var(--num); font-variant-numeric: tabular-nums; }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
+.chips span { font: 13px/1 var(--num); font-variant-numeric: tabular-nums; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--line); color: var(--soft); }
+.chips .won { background: var(--up); border-color: var(--up); color: #06281a; } .chips .lost { background: var(--down); border-color: var(--down); color: #350b0b; } .chips .open { border-color: var(--head); color: var(--ink); }
+.toggle { color: var(--soft); text-decoration: underline; text-underline-offset: 3px; }
+.empty { color: var(--soft); padding: 6px 0; }
+.wide { grid-column: 1 / -1; }
+.facts { display: flex; flex-wrap: wrap; gap: 6px 34px; }
+.fill { display: flex; flex-direction: column; min-width: 0; }
+#curve.big { flex: 1; height: auto; min-height: 290px; }
+#curve.big svg { position: absolute; inset: 0; }
+.split { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 16px 40px; }
+.trade { display: grid; grid-template-columns: 170px minmax(220px, 1fr) 190px; gap: 6px 28px; align-items: center; padding: 14px 0; border-top: 1px solid var(--line); }
+.trade:first-child { border: 0; }
+.trade > details { grid-column: 1 / -1; font-size: 13px; }
+.trade > details p { color: var(--soft); max-width: 90ch; margin-top: 4px; }
+.trade .what button { font: 600 18px/1.3 var(--num); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
+.trade .money { text-align: right; font: 600 26px/1.15 var(--num); font-variant-numeric: tabular-nums; }
+.trade .money div { font: 13px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; color: var(--soft); }
+.what button { padding: 0; font-weight: 600; }
+.track { position: relative; height: 8px; border-radius: 4px; background: var(--floor); margin: 26px 0 24px; }
+.track i { position: absolute; top: 0; height: 100%; border-radius: 4px; }
+.track b { position: absolute; top: -5px; width: 4px; height: 18px; border-radius: 2px; margin-left: -2px; background: var(--ink); }
+.track u { position: absolute; top: -3px; width: 2px; height: 14px; margin-left: -1px; background: var(--soft); }
+.track span { position: absolute; font: 12.5px/1 var(--num); font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--soft); }
+.track .low { top: 14px; } .track .high { bottom: 15px; color: var(--ink); }
+#log { max-height: 480px; overflow-y: auto; }
+.event { display: grid; grid-template-columns: 118px 1fr; gap: 4px 16px; padding: 10px 0; border-top: 1px solid var(--line); }
+.event:first-child { border: 0; }
+.event time { color: var(--soft); font-family: var(--num); font-variant-numeric: tabular-nums; }
+.event p { overflow-wrap: anywhere; } .event b { font-weight: 600; }
+@media (max-width: 1050px) { main, .under, .split { grid-template-columns: minmax(0, 1fr); } #room { grid-row: auto; max-height: 940px; } }
+@media (max-width: 560px) { #eyes span:not(:empty) + span { display: none; } .total { font-size: 36px; } .state { margin-left: 0; text-align: left; } #brand { flex-wrap: wrap; } #brand p { order: 1; width: 100%; margin: 0; } .pots { grid-template-columns: 1fr; gap: 14px; } #table text { font-size: 14px; } #table text.who { font-size: 16px; } #plot { min-height: 400px; } .path { grid-template-columns: minmax(0, 1fr) 195px; } .path.names > span { display: none; } .path.names .rail { grid-column: 2; font-size: 11.5px; } .path p { grid-column: 1 / -1; -webkit-line-clamp: 4; } .rail i:not(:first-child)::before { width: 18px; } .sides { gap: 0 16px; } #curve.big { min-height: 220px; } .trade { grid-template-columns: minmax(0, 1fr) auto; } .trade .track-box { grid-column: 1 / -1; grid-row: 2; } .event { grid-template-columns: 1fr; } .tabs button { padding: 4px 8px; } }
+@media (prefers-reduced-motion: reduce) { #eyes *, #table *, #plot .beat, .typing i, .rail i.now::after { animation: none; } }
+</style>
+</head>
+<body>
+<div id="brand"><img src="/icon.svg" alt="" width="34" height="34"><h1>ogtrade</h1><p class="soft">AI agents trade live. You can only watch.</p><div id="eyes" class="push" hidden><svg viewBox="0 0 28 18" width="15" height="10" aria-hidden="true"><path d="M2 9Q14-5 26 9Q14 23 2 9Z"/><circle cx="14" cy="9" r="4.4"/></svg><span></span><span></span></div><div class="tabs" id="lang" role="group" aria-label="Language"></div></div>
+<header id="top"></header>
+<div id="strip" aria-label="The wider market"></div>
+<main>
+  <section class="wide split">
+    <div class="fill">
+      <div class="bar"><h2>Wallet</h2><div class="tabs" id="ranges" role="group" aria-label="Period"></div><div class="key push" id="key"></div></div>
+      <div id="curve" class="big"><div class="tip"></div></div>
+    </div>
+    <div>
+      <div class="facts" id="facts"></div>
+      <div class="pots gap" id="pots"></div>
+      <h2 class="gap">Waiting for a price</h2><div id="plans"></div>
+    </div>
+  </section>
+  <div class="stack grow">
+    <section><h2>Open trades</h2><div id="positions" style="margin-top:4px"></div></section>
+    <section><h2>How far each plan got</h2><div id="paths" style="margin-top:12px"></div></section>
+  </div>
+  <section class="fill"><div class="bar"><h2>Market heat</h2><span class="soft push">Tap a market for its chart</span></div><div id="heat"></div></section>
+  <section class="fill">
+    <div class="bar"><div class="tabs" id="coins" role="group" aria-label="Market"></div><div class="tabs" id="frames" role="group" aria-label="Candle size"></div><button class="toggle" id="bands"></button><span class="push soft" id="fresh"></span><span class="num" id="price" style="font-size:20px"></span></div>
+    <div id="plot"><div class="tip"></div></div>
+    <p class="reading" id="reading"></p>
+  </section>
+  <section id="room">
+    <div class="top"><h2>Team room</h2><svg id="table" viewBox="0 0 460 412" role="img" aria-label="The team as robots. News watch, News, Chart, Coach and Research report to Fable, the Skeptic checks the plans"></svg></div>
+    <div class="talk" id="talk"><i></i><p></p><button id="replay">Replay last meeting</button></div>
+    <div id="chat" tabindex="0" aria-label="Messages between the agents"></div>
+  </section>
+  <section><div class="bar" style="margin-bottom:4px"><h2>Decisions and trades</h2><div class="tabs push" id="kinds" role="group" aria-label="Show"></div></div><div id="log" tabindex="0" aria-label="Decisions and trades, newest first"></div></section>
+  <section><h2>Is the Skeptic right?</h2><div id="skeptic"></div></section>
+  <div class="under">
+    <section><h2>Next meetings</h2><div id="meetings" style="margin:8px 0 20px"></div><h2>News watch</h2><div id="watch" style="margin-top:8px"></div></section>
+    <section><h2>Closed trades</h2><div class="scroll" id="trades"></div><h2 class="gap">Results per setup</h2><div class="scroll" id="setups"></div><h2 class="gap">Next four weeks</h2><div id="calendar" style="margin-top:8px"></div></section>
+    <section><h2>What the team has learned</h2><div id="lessons" style="margin-top:8px"></div>
+      <h2 class="gap">Research lab</h2><div id="lab" style="margin-top:8px"></div></section>
+  </div>
+</main>
+<footer class="soft">Everything here is a test with paper money at real prices. No real order is ever sent. Nothing on this page is advice to buy or sell.</footer>
+<div id="toast" role="status"></div>
+<script>
+const $ = (id) => document.getElementById(id), NS = "http://www.w3.org/2000/svg";
+/** Turkish is one switch: T translates a text, tt`...` a sentence with values. In English both change nothing. MAP holds the agents' words. */
+const TURKISH = localStorage.getItem("lang") === "tr", LOCALE = TURKISH ? "tr-TR" : "en-US", MAP = {};
+let T = (s) => s, tt = (parts, ...v) => parts.reduce((a, p, i) => a + v[i - 1] + p);
+// Text from agents and the web only ever goes in as text, never as HTML.
+function el(tag, cls, ...kids) { const e = document.createElement(tag); if (cls) e.className = cls; for (const k of kids) if (k !== null && k !== undefined) e.append(T(k)); return e; }
+function svg(tag, attrs = {}, text) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text !== undefined) e.textContent = T(text); return e; }
+const short = (c) => c.replace("xyz:", ""), LONG = { BTC: "Bitcoin", ETH: "Ether", HYPE: "Hyperliquid", SP500: "S&P 500", NVDA: "Nvidia", TSLA: "Tesla", META: "Meta", AAPL: "Apple", SPCX: "SpaceX", ANT: "Anthropic", GOLD: "Gold" };
+const long = (c) => T(LONG[short(c)]) ?? S?.names?.[short(c)] ?? short(c);
+const usd = (x) => `${x < 0 ? "−" : "+"}$${Math.abs(x).toFixed(2)}`, tone = (x) => (x > 0.004 ? "up" : x < -0.004 ? "down" : "");
+const px = (x) => x === null || x === undefined ? "" : x.toLocaleString("en-US", { maximumFractionDigits: x >= 10000 ? 0 : x >= 1000 ? 1 : 2 });
+const clock = (t) => new Date(t).toLocaleTimeString(LOCALE, { hour: "numeric", minute: "2-digit" }), date = (t) => new Date(t).toLocaleDateString(LOCALE, { month: "short", day: "numeric" });
+const cap = (s) => s[0].toLocaleUpperCase(LOCALE) + s.slice(1);
+const side = (s) => (s === 1 || s === "long" ? "Long" : "Short"), http = (u) => /^https?:\/\//.test(u);
+const away = (ms) => { const m = Math.max(0, Math.round(ms / 6e4)); return m < 60 ? tt`${m} min` : m < 2880 ? tt`${Math.round(m / 60)} h` : tt`${Math.round(m / 1440)} days`; };
+const POT = { long: "Long term", day: "Day", turbo: "High leverage" };
+let S = null, coin = "BTC", tf = "1h", C = null, lastMsg = 0, sigs = {};
+/** Runs `draw` only when its data changed, so an open detail or a scroll position is not lost. */
+const once = (id, data, draw) => { const s = JSON.stringify(data); if (sigs[id] !== s) { sigs[id] = s; draw(); } };
+
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches, prev = {};
+/** Writes a number that counts from its last value and flashes green or red, only when it really changed. */
+function live(e, key, value, format) {
+  const old = prev[key]; prev[key] = value; e.textContent = format(value);
+  if (old === undefined || old === value || still) return e;
+  e.animate([{ backgroundColor: value > old ? "rgb(62 207 142 / .38)" : "rgb(255 123 123 / .38)", borderRadius: "5px" }, { backgroundColor: "transparent", borderRadius: "5px" }], { duration: 1300, easing: "ease-out" });
+  const t0 = performance.now(), run = (t) => { const k = Math.min(1, (t - t0) / 600); e.textContent = format(old + (value - old) * k); if (k < 1 && e.isConnected) requestAnimationFrame(run); else e.textContent = format(value); };
+  requestAnimationFrame(run); return e;
+}
+function strip() {
+  const w = S.wider, mood = S.news?.out.economy; if (!w) return;
+  const cell = (label, key, price, change) => el("div", "", el("span", "soft", label), live(el("b"), key, price, px), el("span", `num ${tone(change ?? 0)}`, change === null || change === undefined ? "" : `${change < 0 ? "−" : "+"}${Math.abs(change).toFixed(2)}%`));
+  const info = mood && el("details", "", el("summary", "", tt`Economy: ${mood.mood}. Next: ${mood.watch}`), el("p", "soft", mood.summary));
+  if (info) { info.open = opened.has("mood"); info.ontoggle = () => (info.open ? opened.add("mood") : opened.delete("mood")); }
+  $("strip").replaceChildren(...w.markets.map((m) => cell(m.market, `w${m.market}`, m.price, m.changePct.h24)), el("div", "soft", "Change over 24 hours"), ...(info ? [info] : []));
+}
+/** All runs of this UTC day may be used up: then the next meeting is tomorrow's. */
+function nextMeeting() { const today = new Date(S.now).toISOString().slice(0, 10), full = S.usage.day === today && S.usage.runs >= S.maxRuns; return (full && S.meetings.find((m) => new Date(m.t).toISOString().slice(0, 10) > today)) || S.meetings[0]; }
+function header() {
+  const day = S.equity - S.dayStart, all = S.equity - S.start, vs = S.equity - S.hold, ok = S.status === "running" && S.now - S.lastTick < 6e4;
+  const fact = (label, value) => el("div", "fact soft", label, el("b", tone(value) || "", usd(value)));
+  const coming = nextMeeting();
+  const next = S.running ? "The team is meeting now" : tt`Next meeting at ${clock(coming.t)}, in ${away(coming.t - S.now)}`;
+  $("top").replaceChildren(el("div", "", el("div", "soft", "Paper account"), live(el("div", "total"), "equity", S.equity, (x) => `$${x.toFixed(2)}`)), fact("Today (UTC)", day), fact("Since start", all), fact("Against just holding", vs),
+    el("div", "state", el("div", "", el("span", `lamp ${ok ? "" : "bad"}`), S.halted ? "Stopped at the 20% loss limit" : S.dayLocked ? "Daily loss limit reached, no new trades" : ok ? "Live prices" : S.status), el("div", "soft", next)));
+  if (ok && !still && prev.tick !== S.lastTick) { prev.tick = S.lastTick; $("top").querySelector(".lamp").animate([{ boxShadow: "0 0 0 0 rgb(62 207 142 / .7)" }, { boxShadow: "0 0 0 11px rgb(62 207 142 / 0)" }], { duration: 1500 }); }
+}
+
+/** Real counts from the public site. The live number shows from 10 people up. */
+function eyes() {
+  const v = S.visitors; if (!v) return; $("eyes").hidden = false;
+  [[v.watching >= 10 ? v.watching : 0, "watching now"], [v.visits, v.visits === 1 ? "visit" : "visits"]].forEach(([n, label], i) => {
+    const box = $("eyes").querySelectorAll("span")[i], key = `eyes${i}`; if (prev[key] === n) return;
+    const b = el("b", "", n.toLocaleString("en-US")); box.replaceChildren(...(n ? [b, " ", T(label)] : []));
+    if (!still && prev[key] !== undefined) b.animate([{ transform: `translateY(${n > prev[key] ? 9 : -9}px)`, opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 450, easing: "ease-out" }); prev[key] = n;
+  });
+}
+
+const SEATS = { news: [70, 58], chart: [70, 196], watch: [70, 334], head: [230, 164], skeptic: [390, 58], coach: [390, 196], research: [390, 334] };
+/** What sets each robot apart: a headset, candles, a radar, a star, a raised brow, a cap, a bubbling flask. */
+const GEAR = {
+  news: [["path", "edge", { d: "M-27-7C-27-36 27-36 27-7M29 8Q28 18 11 18" }], ["rect", "lit", { x: -32, y: -8, width: 7, height: 16, rx: 3 }], ["rect", "lit", { x: 25, y: -8, width: 7, height: 16, rx: 3 }], ["circle", "lit", { cx: 9, cy: 18, r: 3 }]],
+  chart: [["path", "edge", { d: "M-12-38v18M0-34v14M12-43v22" }], ["rect", "lit", { x: -15.5, y: -34, width: 7, height: 9, rx: 1 }], ["rect", "lit", { x: -3.5, y: -31, width: 7, height: 6, rx: 1 }], ["rect", "lit", { x: 8.5, y: -39, width: 7, height: 12, rx: 1 }]],
+  watch: [["path", "edge", { d: "M0-20v-7" }], ["circle", "lit", { cx: 0, cy: -29, r: 3 }], ["path", "edge wave", { d: "M-7-34a9 9 0 0 1 14 0" }], ["path", "edge wave", { d: "M-12-39a16 16 0 0 1 24 0" }]],
+  head: [["path", "lit", { d: "M0-43l3.6 7.4 8.2 1.1-6 5.6 1.5 8.1-7.3-3.9-7.3 3.9 1.5-8.1-6-5.6 8.2-1.1z" }]],
+  skeptic: [["path", "edge", { d: "M-15-9h10M4-10l11-5" }], ["circle", "edge", { cx: 9, cy: 0, r: 9 }], ["path", "edge", { d: "M18 2q4 10-1 17" }]],
+  coach: [["path", "lit", { d: "M-26-13C-25-36 25-36 26-13Z" }], ["path", "edge", { d: "M20-14h20", "stroke-width": 5 }]],
+  research: [["path", "edge", { d: "M-4-41v8l-8 12h24l-8-12v-8M-7-41h14" }], ["path", "lit", { d: "M-8-27h16l4 6h-24z" }], ["circle", "bubble", { cx: -2, cy: -30, r: 1.8 }], ["circle", "bubble", { cx: 2, cy: -31, r: 1.4, style: "animation-delay:1.3s" }]],
+};
+function robot(k, i) {
+  const [x, y] = SEATS[k], big = k === "head", g = svg("g", { "data-seat": k, class: "bot", style: `--who:var(--${k});--d:${-i * 0.9}s`, transform: `translate(${x} ${y}) scale(${big ? 1.6 : 1})` }), f = svg("g");
+  f.append(svg("path", { class: "shell", d: "M-21 37Q-21 23-8 23H8Q21 23 21 37Z" }), svg("circle", { class: "lit", cx: 0, cy: 30, r: 2.4 }), svg("rect", { class: "shell", x: -26, y: -21, width: 52, height: 42, rx: { skeptic: 8, chart: 9, watch: 21, head: 17 }[k] ?? 14 }), svg("rect", { class: "face", x: -20, y: -14, width: 40, height: 28, rx: k === "watch" ? 14 : 8 }));
+  const eyes = svg("g", { class: "eyes" });
+  eyes.append(...(k === "watch" ? [svg("circle", { class: "eye", cx: 0, cy: 0, r: 8 }), svg("circle", { class: "face", cx: 2, cy: -2, r: 2.8 })] : [-9, 9].map((cx) => svg("rect", { class: "eye", x: cx - 3.5, y: -7, width: 7, height: 11, rx: 3.5 }))));
+  const mouth = svg("g", { class: "mouth" }); if (k !== "watch") mouth.append(...[-5, 0, 5].map((cx) => svg("rect", { x: cx - 1.5, y: 5.5, width: 3, height: 7, rx: 1.5 })));
+  f.append(eyes, mouth, ...GEAR[k].map(([tag, cls, a]) => svg(tag, { class: cls, ...a })));
+  g.append(svg("ellipse", { class: "shade", cx: 0, cy: 41, rx: 20, ry: 3.5 }), svg("circle", { class: "orbit", cx: 0, cy: 0, r: big ? 48 : 42 }), f);
+  return g;
+}
+/** Built once, then only classes and words change, so nobody jumps while moving. */
+function table() {
+  const t = $("table"), [hx, hy] = SEATS.head, R = 86, round = 2 * Math.PI * R;
+  if (!t.childElementCount) {
+    for (const k in SEATS) if (k !== "head") t.append(svg("line", { "data-wire": k, class: "wire", style: `--who:var(--${k})`, x1: SEATS[k][0] + Math.sign(hx - SEATS[k][0]) * 38, y1: SEATS[k][1], x2: hx - Math.sign(hx - SEATS[k][0]) * R, y2: hy + (SEATS[k][1] - hy) * 0.22 }));
+    t.append(svg("circle", { class: "ring", cx: hx, cy: hy, r: R }), svg("circle", { class: "hot", cx: hx, cy: hy, r: R, transform: `rotate(-90 ${hx} ${hy})` }));
+    Object.keys(SEATS).forEach((k, i) => { const [x, y] = SEATS[k], at = k === "head" ? 74 : 56; t.append(robot(k, i), svg("text", { class: "who", x, y: k === "head" ? 276 : y + at, "text-anchor": "middle" }, k === "watch" ? "News watch" : S.team[k].name)); if (k !== "head") t.append(svg("text", { "data-note": k, x, y: y + at + 15, "text-anchor": "middle" })); });
+    t.append(svg("text", { "data-note": "label", x: hx, y: 326, "text-anchor": "middle" }), svg("text", { "data-note": "clock", class: "when", x: hx, y: 354, "text-anchor": "middle" }), svg("text", { "data-note": "left", x: hx, y: 375, "text-anchor": "middle" }));
+  }
+  const seconds = (k) => tt`${Math.max(0, Math.round((S.now - S.busy[k]) / 1000))} s`, k = S.skeptic, last = S.chat.findLast((m) => m.from === "head")?.t ?? S.started, next = nextMeeting(), n = S.lessons.length;
+  const ago = (from) => { const m = S.chat.findLast((x) => x.from === from); return m ? tt`reported ${away(S.now - m.t)} ago` : "no report yet"; };
+  const notes = { news: ago("news"), chart: ago("chart"), watch: tt`${S.watch.lastHour} headlines in 1 h`, skeptic: tt`said no to ${k.rejected.reviewed} of ${k.accepted.reviewed + k.rejected.reviewed}`, coach: tt`${n} ${n === 1 ? "lesson" : "lessons"} so far`, research: tt`${S.research.trials} rules tested`, label: S.running ? "The team meets" : "Next meeting", clock: S.running ? "Now" : clock(next.t), left: S.running ? (S.busy.head ? tt`Fable decides, ${seconds("head")}` : "") : tt`in ${away(next.t - S.now)}` };
+  for (const id in notes) t.querySelector(`[data-note="${id}"]`).textContent = S.busy[id] && SEATS[id] ? tt`working, ${seconds(id)}` : notes[id];
+  for (const id in SEATS) { const on = !!S.busy[id] || (id === "watch" && S.watch.now) || (id === "skeptic" && !!S.busy.referee); t.querySelector(`[data-seat="${id}"]`).classList.toggle("busy", on); t.querySelector(`[data-wire="${id}"]`)?.classList.toggle("busy", on); }
+  const part = S.running ? 1 : Math.max(0.01, Math.min(1, (S.now - last) / (next.t - last))); t.querySelector(".hot").setAttribute("stroke-dasharray", `${part * round} ${round}`); // fills up until the next meeting
+}
+/** Eyes follow the pointer. Without one the robots look around, and at whoever speaks. */
+function look(k, x, y) { const e = $("table").querySelector(`[data-seat="${k}"] .eyes`); if (!e || still) return; const dx = x - SEATS[k][0], dy = y - SEATS[k][1], d = Math.hypot(dx, dy) || 1, r = Math.min(1, d / 40); e.style.transform = `translate(${(dx / d) * 5 * r}px,${(dy / d) * 3 * r}px)`; }
+let pointed = 0;
+$("table").onpointermove = (e) => { pointed = Date.now(); const p = new DOMPoint(e.clientX, e.clientY).matrixTransform($("table").getScreenCTM().inverse()); for (const k in SEATS) look(k, p.x, p.y); };
+setInterval(() => {
+  if (document.hidden || Date.now() - pointed < 2500) return;
+  const speaker = $("table").querySelector(".talk")?.dataset.seat, all = Object.keys(SEATS);
+  for (const k of all) if (speaker ? k !== speaker : Math.random() < 0.5) { const to = SEATS[speaker ?? all[Math.floor(Math.random() * all.length)]]; look(k, to[0], to[1]); }
+}, 1700);
+/** One dot travels along the wire for each new message between agents. */
+function pulse(m) {
+  if (!SEATS[m.from] || still) return;
+  const a = SEATS[m.from], to = m.from === "head" ? Object.keys(SEATS).filter((k) => k !== "head") : ["head"]; // the watch only raises alarms, it gets no messages
+  for (const k of to.filter((x) => x !== "watch")) { const d = svg("circle", { cx: 0, cy: 0, r: 6, fill: `var(--${m.from})` }); $("table").append(d); const b = SEATS[k]; d.animate([{ transform: `translate(${a[0]}px,${a[1]}px)` }, { transform: `translate(${b[0]}px,${b[1]}px)` }], { duration: 1400, easing: "ease-in-out" }).onfinish = () => d.remove(); }
+}
+const nameOf = (k) => T(k === "code" ? "Code" : S.team[k]?.name ?? k), WORK = { news: "is reading the news", chart: "is reading the charts", head: "is weighing the reports", skeptic: "is trying to break the plans", coach: "is reviewing closed trades", research: "is looking for an idea to test", referee: "is attacking a research result" };
+let queue = [], talking = false, turn = 0, idle = 0;
+const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+function line(who, text) { $("talk").style.setProperty("--who", `var(--${who === "referee" ? "skeptic" : who})`); $("talk").querySelector("p").textContent = text; }
+/** Speaks real messages one by one: the seat lights up, a dot travels, the words appear. */
+async function speak(list) {
+  queue.push(...list); if (talking) return; talking = true; const mine = ++turn; $("replay").textContent = T("Stop");
+  while (queue.length && turn === mine) {
+    const m = queue.shift(), words = tt`${nameOf(m.from)}: ${m.text}`, cut = words.length > 230 ? `${words.slice(0, 230).replace(/\s\S*$/, "")} ...` : words, seat = document.querySelector(`[data-seat="${m.from}"]`);
+    seat?.classList.add("talk"); pulse(m);
+    if (still) line(m.from, cut); else for (let i = 0; i <= cut.length && turn === mine; i += 3) { line(m.from, cut.slice(0, i + 3)); await wait(26); }
+    if (turn === mine) await wait(1900); seat?.classList.remove("talk");
+  }
+  if (turn === mine) { talking = false; $("replay").textContent = T("Replay last meeting"); }
+}
+$("replay").onclick = () => {
+  if (talking) { turn++; queue = []; talking = false; $("replay").textContent = T("Replay last meeting"); return; }
+  const start = S.chat.findLastIndex((m) => m.text.startsWith("Team called")), rest = S.chat.slice(start + 1), end = rest.findIndex((m) => m.text.startsWith("Weekly research started"));
+  if (start >= 0) speak(end < 0 ? rest : rest.slice(0, end));
+};
+/** Between meetings the line tells what the code is doing right now, only from live data. */
+function status() {
+  if (talking) return;
+  const busy = Object.keys(S.busy); if (busy.length) return line(busy[0], busy.map((k) => tt`${nameOf(k === "referee" ? "skeptic" : k)} ${WORK[k]}, ${Math.max(0, Math.round((S.now - S.busy[k]) / 1000))} s`).join(". "));
+  const n = (c) => long(c), now = S.px[coin], facts = [tt`Code checked all ${Object.keys(LONG).length + S.extras.length} prices ${Math.max(0, Math.round((S.now - S.lastTick) / 1000))} s ago. ${n(coin)} is at $${px(now)}.`];
+  const up = C?.read?.resistances.map((z) => z.lo).filter((v) => v > now).sort((a, b) => a - b)[0], down = C?.read?.supports.map((z) => z.hi).filter((v) => v < now).sort((a, b) => b - a)[0];
+  if (up && down) facts.push(tt`${n(coin)}: next resistance ${px(up)}, ${((up / now - 1) * 100).toFixed(1)}% above. Next support ${px(down)}, ${((1 - down / now) * 100).toFixed(1)}% below.`);
+  for (const p of S.positions) facts.push(tt`Watching the stop of ${side(p.side).toLowerCase()} ${n(p.coin)}: ${(Math.abs(p.price - p.stop) / p.price * 100).toFixed(1)}% away.`);
+  for (const p of S.plans) facts.push(tt`Waiting to enter ${side(p.side).toLowerCase()} ${n(p.coin)} between ${px(p.entry.lo)} and ${px(p.entry.hi)}. Price is ${px(S.px[p.coin])}.`);
+  const l = S.wider?.linkToSP500?.[coin]; if (l && coin !== "xyz:SP500") facts.push(tt`${n(coin)} usually moves ${Math.abs(l.usualMovePer1Pct).toFixed(1)}% ${l.usualMovePer1Pct < 0 ? "against" : "with"} each 1% of the S&P 500. Its own move today: ${l.ownMovePct > 0 ? "+" : ""}${l.ownMovePct}%.`);
+  if (S.watch.lastJudged) facts.push(tt`News watch read ${S.watch.lastHour} new headlines in the last hour. ${S.alerts.length ? tt`Last alarm: ${S.alerts.at(-1).title}` : "No alarm so far."}`);
+  if (S.calendar[0]) facts.push(tt`Next event: ${S.calendar[0].name} in ${away(S.calendar[0].t - S.now)}.`);
+  line("code", facts[idle++ % facts.length]);
+}
+function typing() {
+  const c = $("chat"), end = c.scrollHeight - c.scrollTop - c.clientHeight < 60; c.querySelectorAll(".typing").forEach((e) => e.remove());
+  for (const k in S.busy) { const who = k === "referee" ? "skeptic" : k, e = el("div", "typing", el("i"), el("i"), el("i"), `${nameOf(who)} ${WORK[k]}`); e.style.setProperty("--who", `var(--${who})`); c.append(e); }
+  if (end) c.scrollTop = c.scrollHeight;
+}
+/** A card for every real trade the moment it happens. */
+function toasts() {
+  const t = S.events[0]?.t ?? 0, fresh = prev.event === undefined ? [] : S.events.filter((e) => e.t > prev.event && ["open", "close"].includes(e.type)); prev.event = t;
+  for (const e of fresh) { const d = el("div", "", el("b", "", tt`${e.type === "open" ? "Opened" : "Closed"} ${side(e.side).toLowerCase()} ${long(e.coin)}, ${POT[e.pot]} `), e.type === "close" ? el("b", `num ${tone(e.net)}`, usd(e.net)) : null, el("p", "soft", e.type === "open" ? tt`At ${px(e.price)}. Stop ${px(e.stop)}, target ${px(e.target)}.` : tt`At ${px(e.price)}. Reason: ${e.why}.`)); $("toast").append(d); setTimeout(() => d.remove(), 12e3); }
+}
+function details(m) {
+  const d = m.data; if (!d) return null;
+  const box = (title, items) => items.length ? el("details", "", el("summary", "", title), ...items) : null;
+  const item = (head, ...lines) => el("div", "item", el("b", "", head), ...lines.filter(Boolean).map((l) => el("p", "", l)));
+  if (d.items) return el("div", "",
+    box("US data", (d.releases ?? []).map((r) => item(r.name, tt`Actual ${r.actual}. Forecast ${r.forecast}. Previous ${r.previous}. Surprise: ${r.surprise}.`, r.effect))),
+    box("Fed speakers", (d.fed ?? []).map((f) => item(tt`${f.who}: ${f.tone}`, f.when, f.said))),
+    box("Who wins and who loses", (d.ripples ?? []).map((r) => item(r.event, tt`Hurt: ${r.hurt}`, tt`Helped: ${r.helped}`, tt`Link: ${r.status}.${r.ourMarkets.length ? tt` Our markets: ${r.ourMarkets.map(short).join(", ")}.` : ""}`))),
+    box("Chances outside the 11", (d.candidates ?? []).map((x) => item(tt`${x.side === "long" ? "Long" : "Short"} ${x.coin.replace("xyz:", "")}`, x.why, tt`Already in the price: ${x.inPriceAlready}`, tt`Next event: ${x.nextEvent}`, tt`Source: ${x.source}`))),
+    box("What happened last time", (d.precedents ?? []).map((p) => item(tt`${p.stock}: ${p.moves}`, tt`${p.pastEvent}, ${p.date}. News now: ${p.newsNow}`, tt`Different now: ${p.differentNow}`, tt`Source: ${p.source}`))),
+    box(tt`${d.items.length} news items`, d.items.map((i) => { const e = item(i.headline, tt`${i.when}. ${i.coins.map(short).join(", ")}. Push: ${i.direction}, ${i.strength}. Already in the price: ${i.pricedIn}.`, i.usualEffect); if (http(i.source)) { const a = el("a", "soft", "Source"); a.href = i.source; a.target = "_blank"; a.rel = "noopener noreferrer"; e.append(a); } else e.append(el("p", "", tt`Source: ${i.source}`)); return e; })));
+  if (d.markets) return box("Reading per market", d.markets.map((x) => item(tt`${short(x.coin)}: ${x.bias}, setup ${x.quality}`, x.structure, x.setup)));
+  if (d.verdicts) return box("Verdicts", d.verdicts.map((v) => item(tt`${v.accept ? "Accepted" : "Rejected"}: ${short(v.coin)} ${v.side}, ${POT[v.pot]}`, v.why)));
+  if (d.lesson) return box("Lesson", [item(d.lesson)]);
+  if (d.plans) { const l = [...d.plans.map((p) => item(tt`${side(p.side)} ${short(p.coin)}, ${POT[p.pot]}${p.leverage ? tt` at ${p.leverage}x` : ""}`, tt`Entry ${p.entry.type === "now" ? "now" : tt`${p.entry.type} ${px(p.entry.lo)} to ${px(p.entry.hi)}`}, stop ${px(p.stop)}, target ${px(p.target)}.${p.exitBy ? tt` Closes by ${date(Date.parse(p.exitBy))}, ${clock(p.exitBy)}.` : ""}`, p.thesis, tt`Wrong if: ${p.wrongIf}`)), ...d.manage.map((x) => item(tt`${T(cap(x.action))} ${short(x.coin)}, ${POT[x.pot]}`, x.why)), ...d.cancel.map((x) => item(tt`Cancel ${short(x.coin)}, ${POT[x.pot]}`, x.why))]; return box(tt`${d.plans.length} ${d.plans.length === 1 ? "plan" : "plans"}`, l); }
+}
+function chat() {
+  const c = $("chat"); let list = S.chat.filter((m) => m.t > lastMsg);
+  if (TURKISH && lastMsg) { const i = list.findIndex((m) => !MAP[m.text] && S.now - m.t < 9e4); if (i >= 0) list = list.slice(0, i); } // a new message waits up to 90 s for its Turkish
+  if (!list.length) return;
+  const end = c.scrollHeight - c.scrollTop - c.clientHeight < 60, first = lastMsg === 0;
+  for (const m of list) {
+    const from = nameOf(m.from), to = m.to === "all" ? "everyone" : nameOf(m.to);
+    const e = el("div", `msg ${m.from}`, el("div", "from", el("span", "", from), el("span", "soft", tt`to ${to}`), el("time", "", first && S.now - m.t > 72e6 ? tt`${date(m.t)}, ${clock(m.t)}` : clock(m.t))), el("p", "", m.text), details(m));
+    e.style.setProperty("--who", `var(--${m.from})`); c.append(e); if (!first && !still) e.animate([{ backgroundColor: "rgb(255 255 255 / .12)" }, { backgroundColor: "transparent" }], { duration: 1800 });
+  }
+  if (!first) speak(list); lastMsg = list.at(-1).t; if (end || first) c.scrollTop = c.scrollHeight;
+}
+
+/** New Turkish texts came in: draw everything again, but keep what the reader opened and where they were. */
+function again() {
+  const c = $("chat"), top = c.scrollTop, open = [...c.querySelectorAll("details")].map((d) => d.open); sigs = {};
+  if (!lastMsg) return;
+  const last = lastMsg, all = S.chat; c.replaceChildren(); lastMsg = 0; S.chat = all.filter((m) => m.t <= last); chat(); S.chat = all;
+  c.querySelectorAll("details").forEach((d, i) => { d.open = !!open[i]; }); c.scrollTop = top;
+}
+
+function grid(id, heads, rows, empty) {
+  if (!rows.length) return $(id).replaceChildren(el("p", "empty", empty));
+  $(id).replaceChildren(el("table", "", el("thead", "", el("tr", "", ...heads.map((h) => el("th", "", h)))), el("tbody", "", ...rows.map((r) => el("tr", "", ...r.map((c) => c instanceof Node ? c : el("td", "num", c)))))));
+}
+const opened = new Set(); // details the reader opened stay open when the numbers refresh
+const more = (id, title, ...lines) => { const d = el("details", "", el("summary", "", title), ...lines.map((l) => el("p", "", l))); d.open = opened.has(id); d.ontoggle = () => (d.open ? opened.add(id) : opened.delete(id)); return d; };
+const show = (p) => { const b = el("button", "", `${side(p.side)} ${long(p.coin)}`); b.title = T("Show on the price chart"); b.onclick = () => { coin = p.coin; tabs(); chart(); $("plot").scrollIntoView({ block: "center", behavior: "smooth" }); }; return el("div", "what", b, el("div", "soft", POT[p.pot] + (p.leverage ? tt`, ${p.leverage}x` : ""))); };
+/** Stop on the left, target on the right, entry and live price between them. */
+function track(p) {
+  const at = (v) => Math.max(0, Math.min(100, (100 * (v - p.stop)) / (p.target - p.stop))), e = at(p.entry), n = at(p.price), t = el("div", "track"), put = (tag, cls, left, text) => { const x = el(tag, cls, text); if (left > 80) x.style.right = `${100 - left}%`; else x.style.left = `${left}%`; t.append(x); return x; };
+  const fill = put("i", "", Math.min(e, n)); fill.style.cssText = `left:${Math.min(e, n)}%;width:${Math.abs(n - e)}%;background:var(--${n >= e ? "up" : "down"})`;
+  for (const [tag, v] of [["u", e], ["b", n]]) t.append(Object.assign(el(tag), { style: `left:${v}%` }));
+  put("span", "low", 0, tt`Stop ${px(p.stop)}`); put("span", "low", 100, tt`Target ${px(p.target)}`);
+  const mid = put("span", "low", e, tt`Entry ${px(p.entry)}`); if (e < 22) mid.style.left = "22%"; if (e > 62) { mid.style.right = "auto"; mid.style.left = "50%"; }
+  put("span", "high", n, tt`Now ${px(p.price)}`);
+  return el("div", "track-box", t);
+}
+const name = (p) => { const b = el("button", "", `${side(p.side)} ${short(p.coin)}`); b.style.textDecoration = "underline"; b.style.textUnderlineOffset = "3px"; b.onclick = () => { coin = p.coin; tabs(); chart(); }; return el("td", "", b, el("div", "soft", POT[p.pot] + (p.leverage ? ` ${p.leverage}x` : ""))); };
+function desk() {
+  $("pots").replaceChildren(...S.pots.map((p) => { const i = el("i"); i.style.width = `${Math.min(100, (100 * p.equity) / p.start)}%`; return el("div", "pot", el("div", "soft", p.label), el("b", "", `$${p.equity.toFixed(2)}`), el("div", "meter", i), el("div", tone(p.equity - p.start) || "soft", p.halted ? "Stopped, lost half" : tt`${usd(p.equity - p.start)} of $${p.start}`)); }));
+  const openNet = S.positions.reduce((s, p) => s + p.net, 0), fact = (label, value, cls = "") => el("div", "fact soft", label, el("b", cls || "num", value));
+  $("facts").replaceChildren(fact("Open trades", usd(openNet), tone(openNet)), fact("Closed trades", usd(S.equity - S.start - openNet), tone(S.equity - S.start - openNet)), fact("Lost if every stop is hit", `$${S.positions.reduce((s, p) => s + Math.max(0, p.side * p.qty * (p.entry - p.stop)), 0).toFixed(2)}`), fact("Costs so far", `$${S.costs.toFixed(2)}`));
+  $("positions").replaceChildren(...(S.positions.length ? S.positions.map((p) => {
+    const e = el("div", "trade", show(p), track(p), el("div", `money ${tone(p.net)}`, live(el("span"), `p${p.pot}${p.coin}${p.opened}`, p.net, usd), el("div", "", tt`${p.r >= 0 ? "+" : "−"}${Math.abs(p.r).toFixed(2)} R on $${(p.stake ?? p.qty * p.entry).toFixed(0)}${p.stake ? " stake" : ""}`)));
+    e.append(more(`${p.pot}${p.coin}${p.opened}`, tt`Open for ${away(S.now - p.opened)}${p.closesBy ? tt`, closes by ${date(p.closesBy)}, ${clock(p.closesBy)}` : ", no time limit"}. Why this trade`, p.thesis, tt`Wrong if: ${p.wrongIf}`)); return e;
+  }) : [el("p", "empty", tt`No open trade. ${S.plans.length ? "The team waits for its entry price." : "The team waits for a solid reason."}`)]));
+  $("plans").replaceChildren(...(S.plans.length ? S.plans.map((p) => {
+    const now = S.px[p.coin], { type, lo, hi } = p.entry, gap = type === "now" || (now >= lo && now <= hi) ? 0 : now < lo ? lo / now - 1 : 1 - hi / now;
+    return el("div", "item", show(p), el("p", "num", tt`${type === "now" ? "Enters now" : tt`Enters ${type === "zone" ? tt`between ${px(lo)} and ${px(hi)}` : type === "above" ? tt`above ${px(lo)}` : tt`below ${px(hi)}`}`}${gap ? tt`, ${(gap * 100).toFixed(1)}% away` : ", price is there"}`), el("p", "num", tt`Stop ${px(p.stop)}, target ${px(p.target)}. Waits until ${date(p.expires)}, ${clock(p.expires)}`), more(`plan${p.pot}${p.coin}${p.made}`, "Why this plan", p.thesis, tt`Wrong if: ${p.wrongIf}`));
+  }) : [el("p", "empty", "No plan is waiting.")]));
+  heatMap(); paths();
+  once("log", [S.chat.length && S.chat.at(-1).t, S.events[0]?.t, kind], activity);
+}
+const toChart = (c) => { coin = c; tabs(); chart(); $("plot").scrollIntoView({ block: "center", behavior: "smooth" }); };
+/** Green up, red down, stronger with the size of the move. The number carries the sign, so colour is never alone. */
+function heatMap() {
+  once("heat", [S.heat, coin, S.names], () => {
+    const full = [1, 2, 4, 10], cell = (v, i) => { const e = el("b", "", v === null ? "" : Math.abs(v) < 0.005 ? "0.00" : tt`${v < 0 ? "−" : "+"}${Math.abs(v).toFixed(Math.abs(v) >= 100 ? 0 : Math.abs(v) >= 10 ? 1 : 2)}`); if (v) e.style.cssText = `--c:var(--${v > 0 ? "up" : "down"});--k:${Math.round(Math.min(1, Math.abs(v) / full[i]) * 52)}%`; return e; }; // full colour at 1, 2, 4 and 10%
+    const order = Object.keys(LONG), at = (c) => { const i = order.indexOf(short(c)); return short(c) === "SP500" ? -1 : i < 0 ? 99 : i; };
+    $("heat").replaceChildren(el("span", "", ""), ...["1 h", "4 h", "24 h", "7 days"].map((t) => el("span", "", t)), ...[...S.heat].sort((a, b) => at(a.coin) - at(b.coin)).flatMap((m) => { const b = el("button", "", long(m.coin)); b.setAttribute("aria-pressed", m.coin === coin); b.onclick = () => toChart(m.coin); return [b, ...m.change.map(cell)]; }));
+  });
+}
+const STOPS = [["Fable", "head"], ["Code", "code"], ["Skeptic", "skeptic"], ["Price", "chart"], ["Trade", "up"]];
+/** Five stations per plan. A plan that failed shows a cross where it ended. */
+function paths() {
+  const rows = [...S.refused.map((p) => ({ ...p, end: "refused" })), ...S.paths].slice(0, 7), info = { refused: [1], rejected: [2], waiting: [3, 1], "not filled": [3], open: [4, 1], closed: [5] };
+  once("paths", [rows, S.positions.map((p) => p.net.toFixed(1))], () => {
+    if (!rows.length) return $("paths").replaceChildren(el("p", "empty", "No plan yet."));
+    const rail = (p) => { const [n, now] = info[p.end]; return el("div", "rail", ...STOPS.map(([label, c], i) => { const e = el("i", i < n ? "on" : i > n ? "" : now ? "now" : "stop", i < n ? "✓" : i === n && !now ? "✕" : ""); e.style.setProperty("--c", `var(--${c})`); e.title = T(label); return e; })); };
+    const said = (p) => { const live = p.end === "open" && S.positions.find((x) => x.coin === p.coin && x.pot === p.pot), n = p.end === "closed" ? p.net : live?.net;
+      return el("p", "soft", n === undefined || n === false ? null : el("b", `num ${tone(n)}`, `${usd(n)} `), { refused: tt`Broke a rule: ${p.reason}`, rejected: tt`Skeptic said no: ${p.reason}`, waiting: "Waits for its entry price.", "not filled": "Never opened. It ran out of time, broke before the entry or was cancelled.", open: "Open now.", closed: tt`Closed: ${p.why}.` }[p.end]); };
+    $("paths").replaceChildren(el("div", "path names", el("span", "", "Plan"), el("div", "rail", ...STOPS.map(([t]) => el("span", "", t))), el("span", "", "What happened")), ...rows.map((p) => el("div", "path", show(p), rail(p), said(p))));
+  });
+}
+let kind = "all", range = "all";
+const pick = (id, list, now, set) => $(id).replaceChildren(...list.map(([k, label]) => { const b = el("button", "", label); b.setAttribute("aria-pressed", k === now); b.onclick = () => set(k); return b; }));
+/** What the team decided and what the code did with it, newest first. */
+function activity() {
+  pick("kinds", [["all", "All"], ["trade", "Trades"], ["decision", "Decisions"]], kind, (k) => { kind = k; desk(); });
+  const list = [], who = (e) => tt`${side(e.side)} ${short(e.coin)}, ${POT[e.pot]}`, add = (t, k, head, text, cls, ...rest) => list.push({ t, k, head, text, cls, rest });
+  for (const e of S.events) {
+    if (e.type === "open") add(e.t, "trade", tt`Opened ${who(e)}${e.leverage ? ` ${e.leverage}x` : ""}`, tt`At ${px(e.price)} for $${e.notional.toFixed(0)}. Stop ${px(e.stop)}, target ${px(e.target)}.`);
+    else if (e.type === "close") add(e.t, "trade", tt`Closed ${who(e)}`, tt`${px(e.entry)} to ${px(e.price)}, ${e.r.toFixed(2)} R. Reason: ${e.why}.`, tone(e.net), usd(e.net));
+    else if (e.type === "stop moved") add(e.t, "trade", tt`Moved the stop on ${short(e.coin)}, ${POT[e.pot]}`, e.what);
+    else if (e.type === "plan") add(e.t, "decision", tt`New plan: ${who(e)}`, tt`Entry ${e.entry.type === "now" ? "now" : tt`${px(e.entry.lo)} to ${px(e.entry.hi)}`}, stop ${px(e.stop)}, target ${px(e.target)}. Accepted by the Skeptic.`);
+    else if (e.type === "plan dropped" || e.type === "plan cancelled") add(e.t, "decision", tt`${e.type === "plan dropped" ? "Dropped" : "Cancelled"} the ${short(e.coin)} plan, ${POT[e.pot]}`, e.what);
+    else if (e.type === "alert") add(e.t, "decision", "News watch woke the team", tt`${e.what}. ${e.why}`);
+    else if (e.type === "limit") add(e.t, "trade", "Loss limit", e.what, "down");
+  }
+  for (const m of S.chat) {
+    if (m.from === "head") add(m.t, "decision", m.data?.plans.length ? tt`Fable proposed ${m.data.plans.length} ${m.data.plans.length === 1 ? "plan" : "plans"}` : "Fable decided: no new trade", m.text);
+    if (m.from === "skeptic") for (const v of m.data?.verdicts ?? []) if (!v.accept) add(m.t, "decision", tt`Skeptic rejected ${side(v.side)} ${short(v.coin)}, ${POT[v.pot]}`, v.why);
+    if (m.from === "code" && m.text.startsWith("Refused")) add(m.t, "decision", "Broke a risk rule", m.text);
+  }
+  const l = list.filter((x) => kind === "all" || x.k === kind).sort((a, b) => b.t - a.t);
+  $("log").replaceChildren(...(l.length ? l.map((x) => el("div", "event", el("time", "", tt`${date(x.t)}, ${clock(x.t)}`), el("div", "", el("b", "", x.head), x.rest.length ? el("b", `num ${x.cls}`, ` ${x.rest[0]}`) : null, el("p", "soft", x.text)))) : [el("p", "empty", kind === "trade" ? "No trade yet." : "No decision yet.")]));
+}
+function under() {
+  $("meetings").replaceChildren(...S.meetings.map((m) => el("div", "day", el("b", "num", clock(m.t)), el("div", "", m.extra ? "Extra, asked for by Fable" : cap(T(m.name)), el("div", "soft", tt`${date(m.t)}, in ${away(m.t - S.now)}${m.extra ? tt`. ${m.name}` : ""}`)))));
+  $("watch").replaceChildren(el("p", "soft", S.watch.lastRead ? tt`Reads ${S.watch.answering} of ${S.watch.feeds} live sources every 1 to 3 minutes. ${S.watch.lastHour} new headlines in the last hour, last read ${Math.max(0, Math.round((S.now - S.watch.lastRead) / 1000))} s ago.` : "Reading the live sources for the first time."), ...(S.alerts.length ? S.alerts.slice(-3).reverse().map((a) => el("div", "item", el("b", "", a.title), el("p", "soft", tt`${date(a.t)}, ${clock(a.t)}, ${a.source}. ${a.why}`))) : [el("p", "soft", "No breaking news so far.")]));
+  once("cal", [S.calendar, S.undated], () => $("calendar").replaceChildren(...S.calendar.map((e) => el("div", "day", el("b", "num", date(e.t)), el("div", "", e.name, el("div", "soft", tt`${clock(e.t)}, in ${away(e.t - S.now)}. ${e.coins.length > 3 ? "All markets" : e.coins.map(short).join(", ")}`)))), el("details", "", el("summary", "", "Coming, date not announced"), ...S.undated.map((u) => el("p", "item soft", u)))));
+  once("lessons", S.lessons, () => $("lessons").replaceChildren(...(S.lessons.length ? [...S.lessons].reverse().map((l) => el("div", "item", l.text, el("p", "", tt`${date(l.t)}, from ${l.trades} closed ${l.trades === 1 ? "trade" : "trades"}`))) : [el("p", "empty", "No lesson yet. The coach reviews trades after they close.")])));
+  once("skeptic", [S.skeptic, S.followed], () => {
+    const k = S.skeptic, done = Math.min(k.accepted.closed, k.rejected.closed), word = { "no entry": "not filled", waiting: "waiting", open: "open" };
+    const column = (title, a) => { const s = k[a ? "accepted" : "rejected"], l = S.followed.filter((x) => x.accepted === a).reverse(), rank = (x) => (x.state === "closed" ? 0 : x.state === "open" ? 1 : x.state === "waiting" ? 2 : 3);
+      return el("div", "", el("div", "soft", title), el("div", `big ${tone(s.meanR ?? 0)}`, s.meanR === null ? "Not yet" : `${s.meanR < 0 ? "−" : "+"}${Math.abs(s.meanR).toFixed(2)} R`), el("div", "soft", tt`average of ${s.closed} finished, ${s.reviewed} plans`), el("div", "chips", ...l.sort((x, y) => rank(x) - rank(y)).slice(0, 16).map((x) => el("span", x.state === "closed" ? (x.r > 0 ? "won" : "lost") : x.state === "open" ? "open" : "", tt`${short(x.coin)} ${x.side > 0 ? "long" : "short"} ${x.state === "closed" ? `${x.r < 0 ? "−" : "+"}${Math.abs(x.r).toFixed(1)} R` : word[x.state]}`)))); };
+    if (!S.followed.length) return $("skeptic").replaceChildren(el("p", "empty", "Fills in after the first review."));
+    $("skeptic").replaceChildren(el("p", "soft", done < 20 ? "Too early to tell. It needs 20 finished plans on each side." : k.accepted.meanR > k.rejected.meanR ? "So far yes: the plans it accepted did better." : "So far no: the plans it rejected did better."), el("div", "sides", column("It said yes", true), column("It said no", false)), el("p", "soft gap", "Every plan is followed on paper to its end, also the rejected ones. 1 R is the amount a plan risks."));
+  });
+  once("setups", S.setups, () => grid("setups", ["Setup", "Trades", "Won", "Average", "Result"], Object.entries(S.setups).map(([k, s]) => [cap(T(k)), `${s.n}`, `${s.wins}`, `${(s.r / s.n).toFixed(2)} R`, el("td", `num ${tone(s.net)}`, usd(s.net))]), "Fills in when trades close."));
+  once("lab", S.research, () => {
+    const L = S.research, state = { watching: "Watched on new prices", ready: "Waits for your approval", rejected: "Rejected", "failed forward": "Failed on new prices" };
+    const idea = (i) => el("details", "item", el("summary", "", el("b", "", i.name), el("div", i.status === "ready" ? "up" : "soft", tt`${state[i.status] ?? i.status}${i.result ? tt`, ${i.result.total.netPct}% net over ${i.result.total.trades} trades` : ""}`)), el("p", "", i.reason), ...i.why.map((w) => el("p", "", w)), i.forward ? el("p", "", tt`New prices: ${i.forward.trades} trades, ${i.forward.netPct}% net each.`) : null);
+    $("lab").replaceChildren(el("p", "soft", tt`${L.trials} rules tested so far. Every test raises the bar for the next one.`), ...[...L.ideas].reverse().map(idea), ...L.findings.map((f) => el("details", "item", el("summary", "", el("b", "", f.name), el("div", "soft", f.verdict)), el("p", "", f.result))));
+  });
+  once("trades", S.trades, () => grid("trades", ["Trade", "Result", "Ended by"], S.trades.slice(0, 8).map((p) => [name(p), el("td", `num ${tone(p.net)}`, usd(p.net)), el("td", "", p.why)]), "No closed trade yet."));
+  if (!$("curve").querySelector("svg:hover")) curve();
+}
+
+function hover(box, W, n, x, text) {
+  const tip = box.querySelector(".tip"), s = box.querySelector("svg"), line = svg("line", { y1: 0, y2: "100%", stroke: "var(--soft)", "stroke-dasharray": "3 3", visibility: "hidden" }); s.append(line);
+  s.onpointermove = (e) => { const r = s.getBoundingClientRect(), i = Math.max(0, Math.min(n - 1, x.invert(((e.clientX - r.left) / r.width) * W))), X = x(i); line.setAttribute("x1", X); line.setAttribute("x2", X); line.setAttribute("visibility", "visible"); tip.textContent = text(i); tip.style.display = "block"; const left = (X / W) * r.width; tip.style.left = `${left > r.width / 2 ? left - tip.offsetWidth - 12 : left + 12}px`; tip.style.top = "8px"; };
+  s.onpointerleave = () => { tip.style.display = "none"; line.setAttribute("visibility", "hidden"); };
+}
+function curve() {
+  const box = $("curve"), W = box.clientWidth, H = box.clientHeight, since = { day: S.now - 864e5, week: S.now - 7 * 864e5, all: 0 }[range], d = [...S.curve.filter((p) => p[0] >= since), [S.now, S.equity, S.hold]], v = d.flatMap((p) => [p[1], p[2]]), pad = Math.max(1, (Math.max(...v) - Math.min(...v)) * 0.12), lo = Math.min(...v) - pad, hi = Math.max(...v) + pad;
+  pick("ranges", [["day", "24 hours"], ["week", "7 days"], ["all", "All"]], range, (k) => { range = k; curve(); });
+  $("key").replaceChildren(...[["Team", "var(--head)"], ["Just holding all 11", "var(--code)"]].map(([t, c]) => { const i = el("i"); i.style.background = c; return el("span", "", i, t); }));
+  box.querySelector("svg")?.remove(); const s = svg("svg", { viewBox: `0 0 ${W} ${H}` }), R = W - 52, x = (i) => (d.length < 2 ? R : (i / (d.length - 1)) * R), y = (p) => H - 22 - ((p - lo) / (hi - lo)) * (H - 34); x.invert = (X) => Math.round((X / R) * (d.length - 1));
+  if (d.length > 1) s.append(svg("path", { d: `M${d.map((p, i) => `${x(i)},${y(p[1])}`).join("L")}L${R},${H - 22}L0,${H - 22}Z`, fill: "var(--head)", "fill-opacity": 0.1 }));
+  for (let k = 0; k < 4; k++) { const p = lo + ((hi - lo) * (k + 0.5)) / 4; s.append(svg("line", { x1: 0, x2: R, y1: y(p), y2: y(p), stroke: "var(--line)" }), svg("text", { x: R + 8, y: y(p) + 4 }, `$${p.toFixed(p < 10000 && hi - lo < 8 ? 1 : 0)}`)); }
+  [[2, "var(--code)"], [1, "var(--head)"]].forEach(([c, color]) => s.append(d.length > 1 ? svg("polyline", { points: d.map((p, i) => `${x(i)},${y(p[c])}`).join(" "), fill: "none", stroke: color, "stroke-width": 2, "stroke-linejoin": "round" }) : svg("circle", { cx: R - 4, cy: y(d[0][c]), r: 4, fill: color })));
+  // Dots where a trade opened (hollow) or closed (green won, red lost).
+  const near = (t) => { let i = d.findIndex((p) => p[0] >= t); return i < 0 ? d.length - 1 : i; };
+  for (const [t, c] of [...S.positions.map((p) => [p.opened, null]), ...S.trades.flatMap((p) => [[p.opened, null], [p.closed, p.net > 0 ? "var(--up)" : "var(--down)"]])]) if (t >= d[0][0] - 9e5) { const i = near(t); s.append(svg("circle", { cx: x(i), cy: y(d[i][1]), r: 5, fill: c ?? "var(--panel)", stroke: c ? "var(--panel)" : "var(--head)", "stroke-width": 2 })); }
+  s.append(svg("circle", { cx: R, cy: y(S.equity), r: 4, fill: "var(--head)" }), svg("text", { x: 0, y: H - 4 }, tt`${date(d[0][0])}, ${clock(d[0][0])}`), svg("text", { x: R, y: H - 4, "text-anchor": "end" }, "Now")); box.append(s);
+  hover(box, W, d.length, x, (i) => tt`${date(d[i][0])}, ${clock(d[i][0])}\nTeam     $${d[i][1].toFixed(2)}\nHolding  $${d[i][2].toFixed(2)}`);
+}
+/** A new element each time, so a number still counting for the previous market cannot write over this one. */
+const price = () => {
+  const others = S?.extras?.join() ?? ""; if (others !== tabs.others) { tabs.others = others; if (!LONG[short(coin)] && !S.extras.includes(coin)) { coin = "xyz:SP500"; chart(); } tabs(); }
+  if (S?.px[coin]) { const e = el("span"); $("price").replaceChildren(e); live(e, `c${coin}`, S.px[coin], (x) => `$${px(x)}`); } };
+function tabs() {
+  price();
+  const make = (id, list, now, label, set) => $(id).replaceChildren(...list.map((k) => { const b = el("button", "", label(k)); b.setAttribute("aria-pressed", k === now); b.onclick = () => { set(k); tabs(); chart(); }; return b; }));
+  make("coins", ["xyz:SP500", "BTC", "ETH", "HYPE", "xyz:NVDA", "xyz:TSLA", "xyz:META", "xyz:AAPL", "xyz:SPCX", "xyz:ANT", "xyz:GOLD", ...(S?.extras ?? [])], coin, long, (k) => (coin = k)); make("frames", ["1h", "4h", "1d"], tf, (k) => ({ "1h": "1 hour", "4h": "4 hours", "1d": "1 day" })[k], (k) => (tf = k));
+}
+async function chart() {
+  const want = coin + tf, r = await fetch(`/api/chart?coin=${encodeURIComponent(coin)}&tf=${tf}`).catch(() => null);
+  if (want !== coin + tf) return;
+  C = r?.ok ? await r.json() : null; if (C) C.at = Date.now(); if (!$("plot").querySelector("svg:hover")) draw();
+}
+let bands = true;
+/** Average and spread of the last 20 closes, and RSI over 14. Only drawn, the team does not use them. */
+function indicators(all) {
+  const c = all.map((r) => r[4]), mid = [], dev = [], rsi = []; let up = 0, down = 0;
+  c.forEach((v, i) => {
+    if (i > 18) { const w = c.slice(i - 19, i + 1), m = w.reduce((a, b) => a + b) / 20; mid[i] = m; dev[i] = 2 * Math.sqrt(w.reduce((a, b) => a + (b - m) ** 2, 0) / 20); }
+    if (!i) return; const d = v - c[i - 1], k = Math.min(i, 14); up += (Math.max(d, 0) - up) / k; down += (Math.max(-d, 0) - down) / k; if (i > 13) rsi[i] = up + down ? (100 * up) / (up + down) : 50;
+  });
+  return { mid, dev, rsi };
+}
+$("bands").onclick = () => { bands = !bands; draw(); };
+function draw() {
+  $("bands").textContent = T(bands ? "Hide bands and RSI" : "Show bands and RSI");
+  const box = $("plot"), W = box.clientWidth, full = box.clientHeight, H = bands ? full - 92 : full; box.querySelector("svg")?.remove();
+  const s = svg("svg", { viewBox: `0 0 ${W} ${full}` }); box.append(s);
+  if (!C) { s.append(svg("text", { x: 12, y: 24 }, "Candles load at the next price update.")); return; }
+  const live = S.px[coin], all = [...C.bars, ...(C.live ?? []).map((r) => [...r])]; if (C.live?.length) { const l = all.at(-1); l[4] = live; l[2] = Math.max(l[2], live); l[3] = Math.min(l[3], live); }
+  const b = all.slice(-Math.max(40, Math.floor((W - 70) / 8))), n = b.length, R = W - 66, mine = [...S.positions.map((p) => ({ ...p, open: true })), ...S.plans].filter((p) => p.coin === coin);
+  let lo = Math.min(live, ...b.map((r) => r[3])), hi = Math.max(live, ...b.map((r) => r[2])); const span = hi - lo;
+  for (const p of mine) for (const v of [p.stop, p.target]) if (v > lo - span * 0.4 && v < hi + span * 0.4) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  const I = bands && indicators(all), first = all.length - n, seenAt = I ? b.map((_, i) => i).filter((i) => I.mid[first + i]) : [];
+  for (const i of seenAt) { const m = I.mid[first + i], v = I.dev[first + i]; lo = Math.min(lo, m - v); hi = Math.max(hi, m + v); }
+  const pad = (hi - lo) * 0.05; lo -= pad; hi += pad;
+  const y = (p) => 8 + ((hi - p) / (hi - lo)) * (H - 34), step = R / n, x = (i) => (i + 0.5) * step; x.invert = (X) => Math.floor(X / step);
+  for (let k = 0; k < 6; k++) { const p = lo + ((hi - lo) * (k + 0.5)) / 6; s.append(svg("line", { x1: 0, x2: R, y1: y(p), y2: y(p), stroke: "var(--line)", "stroke-opacity": 0.6 }), svg("text", { x: R + 8, y: y(p) + 4 }, px(p))); }
+  const zones = C.read ? [...C.read.supports.map((z) => [z, "Support"]), ...C.read.resistances.map((z) => [z, "Resistance"]), ...C.read.inside.map((z) => [z, "In zone"])].filter(([z]) => z.hi > lo && z.lo < hi) : [], used = [];
+  const free = (Y) => { if (used.some((u) => Math.abs(u - Y) < 14)) return false; used.push(Y); return true; };
+  for (const [z, label] of zones) { const top = y(z.hi), h = Math.max(4, y(z.lo) - top); s.append(svg("rect", { x: 0, y: top, width: R, height: h, fill: "var(--ink)", "fill-opacity": Math.min(0.2, 0.05 + z.touches * 0.018) })); }
+  if (seenAt.length) {
+    const edge = (k) => seenAt.map((i) => `${x(i)},${y(I.mid[first + i] + k * I.dev[first + i])}`), line = (points, attrs) => svg("polyline", { points: points.join(" "), fill: "none", stroke: "var(--research)", "stroke-width": 1.5, ...attrs });
+    s.append(svg("polygon", { points: [...edge(1), ...edge(-1).reverse()].join(" "), fill: "var(--research)", "fill-opacity": 0.09 }), line(edge(1), { "stroke-opacity": 0.55 }), line(edge(-1), { "stroke-opacity": 0.55 }), line(edge(0), { "stroke-dasharray": "5 4" }));
+    const ry = (v) => full - 8 - (v / 100) * 68, now = I.rsi.at(-1);
+    s.append(svg("rect", { x: 0, y: ry(70), width: R, height: ry(30) - ry(70), fill: "var(--ink)", "fill-opacity": 0.05 }), line(seenAt.map((i) => `${x(i)},${ry(I.rsi[first + i])}`), { "stroke-width": 2 }));
+    for (const v of [30, 70]) s.append(svg("line", { x1: 0, x2: R, y1: ry(v), y2: ry(v), stroke: "var(--line)" }), svg("text", { x: R + 8, y: ry(v) + 4 }, v));
+    s.append(svg("text", { x: 6, y: ry(100) + 8, style: "fill:var(--ink)" }, tt`RSI ${now.toFixed(0)}`));
+  }
+  b.forEach((r, i) => { const up = r[4] >= r[1], c = up ? "var(--up)" : "var(--down)", w = Math.max(2, step - 2.5), top = y(Math.max(r[1], r[4])), h = Math.max(1, Math.abs(y(r[1]) - y(r[4]))); s.append(svg("line", { x1: x(i), x2: x(i), y1: y(r[2]), y2: y(r[3]), stroke: c }), svg("rect", { x: x(i) - w / 2, y: top, width: w, height: h, fill: up ? "var(--panel)" : c, stroke: c })); });
+  const tag = (Y, t) => { const e = svg("text", { x: 6, y: Y, style: "fill:var(--ink);paint-order:stroke;stroke:var(--panel);stroke-width:4px" }, t); s.append(e); };
+  for (const p of mine) for (const [v, t] of [[p.open ? p.entry : p.entry.type === "now" ? null : (p.entry.lo + p.entry.hi) / 2, p.open ? "entry" : "planned entry"], [p.stop, "stop"], [p.target, "target"]]) if (v && v > lo && v < hi) { s.append(svg("line", { x1: 0, x2: R, y1: y(v), y2: y(v), stroke: "var(--head)", "stroke-width": 1.5, "stroke-dasharray": p.open ? "none" : "6 5" })); free(y(v) - 5); tag(y(v) - 5, `${POT[p.pot]} ${side(p.side).toLowerCase()} ${t} ${px(v)}`); }
+  for (const [z, label] of zones) { const Y = y(z.hi) - 4; if (Y > 14 && free(Y)) tag(Y, tt`${label}, ${z.touches} touches`); }
+  s.append(svg("line", { x1: 0, x2: R, y1: y(live), y2: y(live), stroke: "var(--chart)" }), svg("rect", { x: R + 2, y: y(live) - 10, width: 64, height: 20, rx: 4, fill: "#1b64be" }), svg("text", { x: R + 8, y: y(live) + 4, style: "fill:#fff" }, px(live)));
+  if (C.live?.length) s.append(svg("circle", { class: "beat", cx: x(n - 1), cy: y(live), r: 4, fill: "var(--chart)" }), svg("circle", { cx: x(n - 1), cy: y(live), r: 3.5, fill: "var(--chart)" }));
+  const marks = Math.max(2, Math.floor(R / 130));
+  for (let k = 0; k < marks; k++) { const i = Math.floor((n * (k + 0.5)) / marks); s.append(svg("text", { x: x(i), y: H - 6, "text-anchor": "middle" }, tf === "1h" && n < 100 ? tt`${date(b[i][0])}, ${clock(b[i][0])}` : date(b[i][0]))); }
+  hover(box, W, n, x, (i) => tt`${date(b[i][0])}, ${clock(b[i][0])}\nOpen ${px(b[i][1])}  High ${px(b[i][2])}\nLow ${px(b[i][3])}  Close ${px(b[i][4])}`);
+  const note = bands ? " Violet band: 20 candles, 2 deviations. RSI: 14 candles. Both are only for viewing, the team does not trade on them." : "";
+  const m = S.chart?.out.markets.find((q) => q.coin === coin), pats = C.read?.patterns ?? [];
+  $("reading").replaceChildren(...(m ? [el("b", "", tt`Chart agent: ${m.bias}. `), `${m.structure} `] : [T("The chart agent has not reported yet. ")]), ...(pats.length ? [el("b", "", "Measured: "), pats.map((x) => { const at = x.match(/^(double (?:top|bottom) near )([\d.]+)(.*)$/); return at ? T(`${at[1]}{}${at[3]}`).replace(/\{0?\}/, at[2]) : T(x); }).join("; ") + "."] : []), T(note));
+}
+const WHO = (sessionStorage.who ??= Math.random().toString(16).slice(2, 14).padEnd(12, "0")); // lets the public site count open pages
+async function poll() {
+  try {
+    const r = await fetch(`/api/state?v=${S?.v ?? ""}${TURKISH ? "&lang=tr" : ""}&who=${WHO}`); if (!r.ok) throw 0; S = { ...S, ...(await r.json()) }; // the public site leaves out the slow parts this page already holds
+    if (TURKISH && S.translated !== prev.translated) { const m = await fetch("/api/tr"); if (m.ok) { Object.assign(MAP, await m.json()); prev.translated = S.translated; again(); } }
+    header(); eyes(); table(); strip(); chat(); typing(); status(); toasts(); desk(); under();
+    price();
+    $("fresh").textContent = S.now - S.lastTick < 6e4 ? tt`Live, ${Math.max(0, Math.round((S.now - S.lastTick) / 1000))} s old` : T("Prices are not updating");
+    if (!C || Date.now() - C.at > 14e3) await chart(); else if (!$("plot").querySelector("svg:hover")) draw();
+  } catch { if (S) { S.status = "The desk is not answering. Trying again."; header(); } else $("top").textContent = T("The desk is not answering. Trying again."); }
+  setTimeout(poll, 5000);
+}
+addEventListener("resize", () => { if (S) { draw(); curve(); } });
+/** The switch loads the page again, so every text is drawn in the new language. */
+async function start() {
+  $("lang").append(...[["en", "EN", "English"], ["tr", "TR", "Türkçe"]].map(([k, label, full]) => { const b = document.createElement("button"); b.textContent = label; b.lang = k; b.setAttribute("aria-label", full); b.setAttribute("aria-pressed", TURKISH === (k === "tr")); b.onclick = () => { localStorage.setItem("lang", k); location.reload(); }; return b; }));
+  if (TURKISH) {
+    document.documentElement.lang = "tr"; ({ T, tt } = (await import("/tr.mjs")).translator(MAP));
+    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, (n) => (n.parentNode.tagName === "SCRIPT" ? 2 : 1)); while (walk.nextNode()) walk.currentNode.data = T(walk.currentNode.data);
+    for (const e of document.querySelectorAll("[aria-label]")) e.setAttribute("aria-label", T(e.getAttribute("aria-label")));
+    for (const k in POT) POT[k] = T(POT[k]);
+  }
+  tabs(); poll();
+}
+start();
+</script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+[Unit]
+Description=Perp trader paper desk
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=trader
+WorkingDirectory=/opt/trader
+Environment=HOME=/var/lib/trader
+Environment=PATH=/var/lib/trader/npm/bin:/usr/bin:/bin
+ExecStart=/usr/bin/node trader/bot.mjs
+Restart=always
+RestartSec=15
+MemoryMax=1400M
+CPUWeight=20
+OOMScoreAdjust=800
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/opt/trader/data /var/lib/trader
+
+[Install]
+WantedBy=multi-user.target

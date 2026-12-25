@@ -1,0 +1,9 @@
+# Security
+
+- The desk cannot trade real money. It has no wallet, no exchange login and no code that sends an order.
+- It asks for no keys. The agents run through your own Claude Code login, and this project never reads that login.
+- The agents get no files, no shell and no MCP servers. The News and Research agents may search the web, the others get no tools at all.
+- News is untrusted text. An agent can be wrong or be fooled, so plain code checks every plan against the risk limits before a paper trade opens.
+- The page listens on 127.0.0.1 only. To show it to others, run `npm run site` behind a web server and never open port 4477 to the internet.
+
+Found a hole? Please use "Report a vulnerability" in the Security tab of this repository, not a public issue.
