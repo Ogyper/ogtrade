@@ -58,7 +58,7 @@ cd ogtrade
 npm start
 ```
 
-Open http://localhost:4477. Prices and the news watch start at once, and your desk begins with its own $1,000 and an empty record. The team meets at the fixed times and when big news breaks.
+Open http://localhost:4477. Prices and the news watch start at once, and your desk begins with its own $1,000 and an empty record. The team holds its first meeting right away, then meets at the fixed times and when big news breaks.
 
 **It uses your Claude plan.** Up to 10 meetings a day, several agents in each, plus the news watch all day long. Stop it with Ctrl+C. The record is kept in `data/`.
 
