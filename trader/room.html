@@ -149,13 +149,13 @@ td.num { white-space: nowrap; }
 #curve.big { flex: 1; height: auto; min-height: 290px; }
 #curve.big svg { position: absolute; inset: 0; }
 .split { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 16px 40px; }
-.trade { display: grid; grid-template-columns: 170px minmax(220px, 1fr) 190px; gap: 6px 28px; align-items: center; padding: 14px 0; border-top: 1px solid var(--line); }
+.trade { padding: 16px 0 14px; border-top: 1px solid var(--line); } .trade .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
 .trade:first-child { border: 0; }
-.trade > details { grid-column: 1 / -1; font-size: 13px; }
+.trade > details { font-size: 13px; }
+.trade .sums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 16px; margin-top: 12px; color: var(--soft); font-size: 13px; line-height: 1.35; } .trade .sums b { display: block; font: 600 19px/1.4 var(--num); font-variant-numeric: tabular-nums; color: var(--ink); }
 .trade > details p { color: var(--soft); max-width: 90ch; margin-top: 4px; }
 .trade .what button { font: 600 18px/1.3 var(--num); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
-.trade .money { text-align: right; font: 600 26px/1.15 var(--num); font-variant-numeric: tabular-nums; }
-.trade .money div { font: 13px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; color: var(--soft); }
+.trade .money { text-align: right; white-space: nowrap; font: 600 26px/1.15 var(--num); font-variant-numeric: tabular-nums; }
 .what button { padding: 0; font-weight: 600; }
 .track { position: relative; height: 8px; border-radius: 4px; background: var(--floor); margin: 26px 0 24px; }
 .track i { position: absolute; top: 0; height: 100%; border-radius: 4px; }
@@ -194,12 +194,14 @@ td.num { white-space: nowrap; }
   #log { max-height: none; } .fold.cut { max-height: 330px !important; overflow: hidden !important; mask-image: linear-gradient(#000 75%, transparent); } .fold[data-open="1"] { max-height: 70vh !important; overflow-y: auto; } .fold.cut .event p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } .unfold.on { display: block; width: 100%; padding: 12px 0 2px; color: var(--ink); font: 600 14px/1.2 var(--num); }
 }
 @media (min-width: 561px) and (max-width: 1050px) { .scope { grid-template-columns: 300px 1fr; align-items: center; } }
-@media (max-width: 560px) { #eyes span:not(:empty) + span { display: none; } body { padding-top: 12px; } main { gap: 10px; } section { padding: 14px; } .total { font-size: 32px; } header { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 8px 12px; margin-bottom: 12px; } header > :first-child { grid-column: 1 / 3; } .state { grid-area: 1 / 3; font-size: 12.5px; max-width: 150px; } .fact { font-size: 12.5px; } .fact b { font-size: 17px; } #brand { margin-bottom: 10px; } #brand p { display: none; } .pots { gap: 0 12px; } .pot { font-size: 12.5px; } .pot b { font-size: 18px; } .stage { min-height: 330px; } .corner { font-size: 12px; } .corner b { font-size: 17px; } #core .bar { margin-bottom: 8px; } .modes { gap: 10px; font-size: 12.5px; } .scope { grid-template-columns: 150px minmax(0, 1fr); align-items: center; } #target button { font-size: 16px; } #movers { padding: 6px; } #heat { grid-auto-rows: 31px; } #table text { font-size: 14px; } #table text.who { font-size: 16px; } #plot { min-height: 340px; } .path { grid-template-columns: minmax(0, 1fr) 195px; } .path.names > span { display: none; } .path.names .rail { grid-column: 2; font-size: 11.5px; } .path p { grid-column: 1 / -1; -webkit-line-clamp: 4; } .rail i:not(:first-child)::before { width: 18px; } .sides { gap: 0 16px; } #curve.big { min-height: 190px; } .trade { grid-template-columns: minmax(0, 1fr) auto; } .trade .track-box { grid-column: 1 / -1; grid-row: 2; } .event { grid-template-columns: auto 1fr; } .event > div { grid-column: 1 / -1; order: 2; } .event time { order: 1; text-align: right; } .tabs button { padding: 4px 8px; } }
-@media (prefers-reduced-motion: reduce) { #movers i::after { transition: none; } #eyes *, #table *, #plot .beat, .typing i, .rail i.now::after { animation: none; } }
+@media (max-width: 560px) { #eyes span:not(:empty) + span { display: none; } body { padding-top: 12px; } main { gap: 10px; } section { padding: 14px; } .total { font-size: 32px; } header { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 8px 12px; margin-bottom: 12px; } header > :first-child { grid-column: 1 / 3; } .state { grid-area: 1 / 3; font-size: 12.5px; max-width: 150px; } .fact { font-size: 12.5px; } .fact b { font-size: 17px; } #brand { margin-bottom: 10px; } #brand p { display: none; } .pots { gap: 0 12px; } .pot { font-size: 12.5px; } .pot b { font-size: 18px; } .stage { min-height: 330px; } .corner { font-size: 12px; } .corner b { font-size: 17px; } #core .bar { margin-bottom: 8px; } .modes { gap: 10px; font-size: 12.5px; } .scope { grid-template-columns: 150px minmax(0, 1fr); align-items: center; } #target button { font-size: 16px; } #movers { padding: 6px; } #heat { grid-auto-rows: 31px; } #table text { font-size: 14px; } #table text.who { font-size: 16px; } #plot { min-height: 340px; } .path { grid-template-columns: minmax(0, 1fr) 195px; } .path.names > span { display: none; } .path.names .rail { grid-column: 2; font-size: 11.5px; } .path p { grid-column: 1 / -1; -webkit-line-clamp: 4; } .rail i:not(:first-child)::before { width: 18px; } .sides { gap: 0 16px; } #curve.big { min-height: 190px; } .trade .sums { gap: 4px 10px; font-size: 12.5px; } .trade .sums b { font-size: 17px; } .event { grid-template-columns: auto 1fr; } .event > div { grid-column: 1 / -1; order: 2; } .event time { order: 1; text-align: right; } .tabs button { padding: 4px 8px; } }
+.still #movers i::after { transition: none; } .still :is(#eyes *, #table *, #plot .beat, .typing i, .rail i.now::after) { animation: none; }
+#peek { position: fixed; z-index: 5; } #radar { cursor: crosshair; }
 </style>
 </head>
 <body data-view="live">
-<div id="brand"><img src="/icon.svg" alt="" width="34" height="34"><h1>ogtrade</h1><p class="soft">AI agents trade live. You can only watch.</p><div id="eyes" class="push" hidden><svg viewBox="0 0 28 18" width="15" height="10" aria-hidden="true"><path d="M2 9Q14-5 26 9Q14 23 2 9Z"/><circle cx="14" cy="9" r="4.4"/></svg><span></span><span></span></div><div class="tabs" id="lang" role="group" aria-label="Language"></div></div>
+<div id="brand"><img src="/icon.svg" alt="" width="34" height="34"><h1>ogtrade</h1><p class="soft">AI agents trade live. You can only watch.</p><div id="eyes" class="push" hidden><svg viewBox="0 0 28 18" width="15" height="10" aria-hidden="true"><path d="M2 9Q14-5 26 9Q14 23 2 9Z"/><circle cx="14" cy="9" r="4.4"/></svg><span></span><span></span></div><div class="tabs" id="lang" role="group" aria-label="Language"></div><button id="motion" class="toggle"></button></div>
+<div id="peek" class="tip num"></div>
 <header id="top"></header>
 <div id="strip" aria-label="The wider market"></div>
 <main>
@@ -288,7 +290,8 @@ let S = null, coin = "BTC", tf = "1h", C = null, lastMsg = 0, sigs = {};
 /** Runs `draw` only when its data changed, so an open detail or a scroll position is not lost. */
 const once = (id, data, draw) => { const s = JSON.stringify(data); if (sigs[id] !== s) { sigs[id] = s; draw(); } };
 
-const still = matchMedia("(prefers-reduced-motion: reduce)").matches, prev = {};
+/** The page moves for everyone, also where the system setting for animations is off (the owner's choice). The button at the top stops it. */
+const still = localStorage.getItem("motion") === "off", prev = {};
 /** Writes a number that counts from its last value and flashes green or red, only when it really changed. */
 function live(e, key, value, format) {
   const old = prev[key]; prev[key] = value; e.textContent = format(value);
@@ -311,7 +314,7 @@ function header() {
   const fact = (label, value) => el("div", "fact soft", label, el("b", tone(value) || "", usd(value)));
   const coming = nextMeeting();
   const next = S.running ? "The team is meeting now" : tt`Next meeting at ${clock(coming.t)}, in ${away(coming.t - S.now)}`;
-  $("top").replaceChildren(el("div", "", el("div", "soft", "Paper account"), live(el("div", "total"), "equity", S.equity, (x) => `$${x.toFixed(2)}`)), fact("Today (UTC)", day), fact("Since start", all), fact("Against just holding", vs),
+  $("top").replaceChildren(el("div", "", el("div", "soft", "Balance"), live(el("div", "total"), "equity", S.equity, (x) => `$${x.toFixed(2)}`)), fact("Today (UTC)", day), fact("Since start", all), fact("Against just holding", vs),
     el("div", "state", el("div", "", el("span", `lamp ${ok ? "" : "bad"}`), S.halted ? "Stopped at the 20% loss limit" : S.dayLocked ? "Daily loss limit reached, no new trades" : ok ? "Live prices" : S.status), el("div", "soft", next)));
   if (ok && !still && prev.tick !== S.lastTick) { prev.tick = S.lastTick; $("top").querySelector(".lamp").animate([{ boxShadow: "0 0 0 0 rgb(62 207 142 / .7)" }, { boxShadow: "0 0 0 11px rgb(62 207 142 / 0)" }], { duration: 1500 }); }
 }
@@ -465,7 +468,7 @@ function grid(id, heads, rows, empty) {
 }
 const opened = new Set(); // details the reader opened stay open when the numbers refresh
 const more = (id, title, ...lines) => { const d = el("details", "", el("summary", "", title), ...lines.map((l) => el("p", "", l))); d.open = opened.has(id); d.ontoggle = () => (d.open ? opened.add(id) : opened.delete(id)); return d; };
-const show = (p) => { const b = el("button", "", `${side(p.side)} ${long(p.coin)}`); b.title = T("Show on the price chart"); b.onclick = () => toChart(p.coin); return el("div", "what", b, el("div", "soft", POT[p.pot] + (p.leverage ? tt`, ${p.leverage}x` : ""))); };
+const show = (p, more = "") => { const b = el("button", "", `${side(p.side)} ${long(p.coin)}`); b.title = T("Show on the price chart"); b.onclick = () => toChart(p.coin); return el("div", "what", b, el("div", "soft", T(POT[p.pot]) + (p.leverage ? tt`, ${p.leverage}x` : "") + more)); };
 /** Stop on the left, target on the right, entry and live price between them. */
 function track(p) {
   const at = (v) => Math.max(0, Math.min(100, (100 * (v - p.stop)) / (p.target - p.stop))), e = at(p.entry), n = at(p.price), t = el("div", "track"), put = (tag, cls, left, text) => { const x = el(tag, cls, text); if (left > 80) x.style.right = `${100 - left}%`; else x.style.left = `${left}%`; t.append(x); return x; };
@@ -477,13 +480,16 @@ function track(p) {
   return el("div", "track-box", t);
 }
 const name = (p) => { const b = el("button", "", `${side(p.side)} ${short(p.coin)}`); b.style.textDecoration = "underline"; b.style.textUnderlineOffset = "3px"; b.onclick = () => toChart(p.coin); return el("td", "", b, el("div", "soft", POT[p.pot] + (p.leverage ? ` ${p.leverage}x` : ""))); };
+/** The three sums of an open trade: what the pot sets aside for it, its full size at the entry price, and what the stop would cost. */
+const dollars = (v) => `$${Math.round(v).toLocaleString("en-US")}`, atStop = (p) => Math.max(0, p.side * p.qty * (p.entry - p.stop));
+const sums = (p) => el("div", "sums", ...[["Set aside from our balance", p.own], ["Position size", p.qty * p.entry], ["Lost at the stop", atStop(p)]].map(([k, v]) => el("div", "", T(k), el("b", "", dollars(v)))));
 function desk() {
   $("pots").replaceChildren(...S.pots.map((p) => { const i = el("i"); i.style.width = `${Math.min(100, (100 * p.equity) / p.start)}%`; return el("div", "pot", el("div", "soft", p.label), el("b", "", `$${p.equity.toFixed(2)}`), el("div", "meter", i), el("div", tone(p.equity - p.start) || "soft", p.halted ? "Stopped, lost half" : tt`${usd(p.equity - p.start)} of $${p.start}`)); }));
   const openNet = S.positions.reduce((s, p) => s + p.net, 0), fact = (label, value, cls = "") => el("div", "fact soft", label, el("b", cls || "num", value));
-  $("facts").replaceChildren(fact("Open trades", usd(openNet), tone(openNet)), fact("Closed trades", usd(S.equity - S.start - openNet), tone(S.equity - S.start - openNet)), fact("Lost if every stop is hit", `$${S.positions.reduce((s, p) => s + Math.max(0, p.side * p.qty * (p.entry - p.stop)), 0).toFixed(2)}`), fact("Costs so far", `$${S.costs.toFixed(2)}`));
+  $("facts").replaceChildren(fact("Set aside for trades", dollars(S.positions.reduce((s, p) => s + p.own, 0))), fact("Open trades", usd(openNet), tone(openNet)), fact("Closed trades", usd(S.equity - S.start - openNet), tone(S.equity - S.start - openNet)), fact("Lost if every stop is hit", `$${S.positions.reduce((s, p) => s + atStop(p), 0).toFixed(2)}`), fact("Costs so far", `$${S.costs.toFixed(2)}`));
   $("positions").replaceChildren(...(S.positions.length ? S.positions.map((p) => {
-    const e = el("div", "trade", show(p), track(p), el("div", `money ${tone(p.net)}`, live(el("span"), `p${p.pot}${p.coin}${p.opened}`, p.net, usd), el("div", "", tt`${p.r >= 0 ? "+" : "−"}${Math.abs(p.r).toFixed(2)} R on $${(p.stake ?? p.qty * p.entry).toFixed(0)}${p.stake ? " stake" : ""}`)));
-    e.append(more(`${p.pot}${p.coin}${p.opened}`, tt`Open for ${away(S.now - p.opened)}${p.closesBy ? tt`, closes by ${date(p.closesBy)}, ${clock(p.closesBy)}` : ", no time limit"}. Why this trade`, p.thesis, tt`Wrong if: ${p.wrongIf}`)); return e;
+    const e = el("div", "trade", el("div", "top", show(p, tt`, open for ${away(S.now - p.opened)}`), el("div", `money ${tone(p.net)}`, live(el("span"), `p${p.pot}${p.coin}${p.opened}`, p.net, usd))), sums(p), track(p));
+    e.append(more(`${p.pot}${p.coin}${p.opened}`, "Why this trade", tt`${+p.qty.toPrecision(4)} ${short(p.coin)}${p.closesBy ? tt`, closes by ${date(p.closesBy)}, ${clock(p.closesBy)}` : ", no time limit"}.`, p.thesis, tt`Wrong if: ${p.wrongIf}`)); return e;
   }) : [el("p", "empty", tt`No open trade. ${S.plans.length ? "The team waits for its entry price." : "The team waits for a solid reason."}`)]));
   $("plans").replaceChildren(...(S.plans.length ? S.plans.map((p) => {
     const now = S.px[p.coin], { type, lo, hi } = p.entry, gap = type === "now" || (now >= lo && now <= hi) ? 0 : now < lo ? lo / now - 1 : 1 - hi / now;
@@ -515,7 +521,7 @@ function paths() {
 }
 /** Globe and radar: every label, bar and dot is live data. Position on the orbit means nothing, colour and size do. */
 const narrow = matchMedia("(max-width: 1050px)"), css = getComputedStyle(document.documentElement), ink = Object.fromEntries(["ink", "soft", "line", "floor", "panel", "raised", "up", "down", "head", "chart", "code", "watch"].map((k) => [k, css.getPropertyValue(`--${k}`).trim()])), face = new Image(); face.src = "/icon.svg";
-const FONT = 'Bahnschrift, "DIN Alternate", "Roboto Condensed", sans-serif'; let spin = 0.6, hits = [];
+const FONT = 'Bahnschrift, "DIN Alternate", "Roboto Condensed", sans-serif'; let spin = 0.6, orbit = 1, lean = 0.38, tilt = 0.38, hits = [], dots = [], over = null; // over: the market under the pointer
 const pointedAt = (e) => { const r = $("globe").getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; return hits.findLast((h) => Math.abs(h.x - x) < h.w / 2 + 6 && Math.abs(h.y - y) < 18)?.coin; };
 /** A canvas at the screen's own sharpness, or nothing while it is not shown. */
 function paper(id) {
@@ -524,7 +530,7 @@ function paper(id) {
   const g = c.getContext("2d"); g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, r.width, r.height); return [g, r.width, r.height];
 }
 function globe(t) {
-  const p = paper("globe"); if (!p) return; const [g, W, H] = p, cx = W / 2, cy = H / 2, R = Math.min(W * 0.27, H * 0.3), lean = 0.38, cl = Math.cos(lean), sl = Math.sin(lean);
+  const p = paper("globe"); if (!p) return; const [g, W, H] = p, cx = W / 2, cy = H / 2, R = Math.min(W * 0.27, H * 0.3), cl = Math.cos(lean), sl = Math.sin(lean);
   const at = (x, y, z) => [cx + x * R, cy - (y * cl - z * sl) * R, y * sl + z * cl]; // z towards the viewer
   const turned = (x, y, z) => at(x * Math.cos(spin) + z * Math.sin(spin), y, z * Math.cos(spin) - x * Math.sin(spin));
   const ring = (point, color, back, front, width = 1) => { for (const f of [false, true]) { g.beginPath(); let last = null; for (let i = 0; i <= 72; i++) { const q = point((i / 72) * Math.PI * 2); if (last && q[2] >= 0 === f) { g.moveTo(last[0], last[1]); g.lineTo(q[0], q[1]); } last = q; } g.globalAlpha = f ? front : back; g.strokeStyle = color; g.lineWidth = width; g.stroke(); } g.globalAlpha = 1; };
@@ -532,12 +538,12 @@ function globe(t) {
   const ORBIT = [-0.42, 0.3, 1.15], around = (k, a) => { const x = Math.cos(a) * 1.62, z = Math.sin(a) * 1.62; return at(x * Math.cos(ORBIT[k]), x * Math.sin(ORBIT[k]) * 0.8, z); };
   ORBIT.forEach((_, k) => ring((a) => around(k, a), ink.code, 0.16, 0.5));
   // Labels: an open trade is green or red with its live result, a waiting plan is amber.
-  const labels = S.heat.map((m, i) => { const k = i % 3, q = around(k, t * (0.07 + k * 0.018) + (Math.floor(i / 3) / Math.ceil((S.heat.length - k) / 3)) * Math.PI * 2 + k), trade = S.positions.filter((x) => x.coin === m.coin), net = trade.reduce((a, x) => a + x.net, 0), plan = S.plans.some((x) => x.coin === m.coin); return { coin: m.coin, x: q[0], y: q[1], z: q[2], trade: trade.length, text: short(m.coin) + (trade.length ? ` ${usd(net)}` : ""), fill: trade.length ? (net < 0 ? ink.down : ink.up) : plan ? ink.head : null }; }).sort((a, b) => a.z - b.z);
+  const labels = S.heat.map((m, i) => { const k = i % 3, q = around(k, orbit * (0.07 + k * 0.018) + (Math.floor(i / 3) / Math.ceil((S.heat.length - k) / 3)) * Math.PI * 2 + k), trade = S.positions.filter((x) => x.coin === m.coin), net = trade.reduce((a, x) => a + x.net, 0), plan = S.plans.some((x) => x.coin === m.coin); return { coin: m.coin, x: q[0], y: q[1], z: q[2], trade: trade.length, text: short(m.coin) + (trade.length ? ` ${usd(net)}` : ""), fill: trade.length ? (net < 0 ? ink.down : ink.up) : plan ? ink.head : null }; }).sort((a, b) => a.z - b.z);
   hits = labels;
   const label = (l) => {
     g.font = `600 ${l.trade ? 14 : 12.5}px ${FONT}`; l.w = g.measureText(l.text).width + 18; const h = l.trade ? 24 : 21; l.x = Math.max(l.w / 2 + 1, Math.min(W - l.w / 2 - 1, l.x)); g.globalAlpha = l.fill ? 1 : l.z < 0 ? 0.42 : 1;
-    if (l.trade) { g.strokeStyle = l.fill; g.lineWidth = 1.5; g.setLineDash([3, 5]); g.lineDashOffset = -t * 14; g.beginPath(); g.moveTo(cx, cy); g.lineTo(l.x, l.y); g.stroke(); g.setLineDash([]); }
-    g.beginPath(); g.roundRect(l.x - l.w / 2, l.y - h / 2, l.w, h, h / 2); g.fillStyle = l.fill ?? (l.z < 0 ? ink.raised : ink.ink); g.fill(); if (l.coin === coin) { g.strokeStyle = ink.chart; g.lineWidth = 2; g.stroke(); }
+    if (l.trade || l.coin === over) { g.strokeStyle = l.fill ?? ink.watch; g.lineWidth = 1.5; g.setLineDash([3, 5]); g.lineDashOffset = -t * 14; g.beginPath(); g.moveTo(cx, cy); g.lineTo(l.x, l.y); g.stroke(); g.setLineDash([]); }
+    g.beginPath(); g.roundRect(l.x - l.w / 2, l.y - h / 2, l.w, h, h / 2); g.fillStyle = l.fill ?? (l.z < 0 ? ink.raised : ink.ink); g.fill(); if (l.coin === coin || l.coin === over) { g.strokeStyle = l.coin === over ? ink.watch : ink.chart; g.lineWidth = 2; g.stroke(); }
     g.fillStyle = !l.fill && l.z < 0 ? ink.ink : "#0c1420"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(l.text, l.x, l.y + 0.5); g.globalAlpha = 1;
   };
   labels.filter((l) => l.z < 0 && !l.trade).forEach(label);
@@ -552,7 +558,7 @@ function globe(t) {
   const last = S.chat.findLast((m) => m.from === "head")?.t ?? S.started, part = S.running ? 0.3 : Math.max(0.02, Math.min(1, (S.now - last) / (nextMeeting().t - last))), r = R * 0.4, from = S.running ? t * 3 : -Math.PI / 2;
   g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fillStyle = ink.floor; g.fill(); g.strokeStyle = ink.line; g.lineWidth = 3; g.stroke(); g.beginPath(); g.arc(cx, cy, r, from, from + part * Math.PI * 2); g.strokeStyle = ink.head; g.stroke();
   if (face.complete && face.naturalWidth) g.drawImage(face, cx - r * 0.72, cy - r * 0.76 + Math.sin(t * 1.6) * 2, r * 1.44, r * 1.44);
-  candles(true); labels.filter((l) => l.z >= 0 || l.trade).forEach(label);
+  candles(true); labels.filter((l) => l.z >= 0 || l.trade || l.coin === over).forEach(label);
 }
 /** Which open trade or plan is closest to its next price. */
 function aim() {
@@ -564,15 +570,16 @@ function radar(t) {
   g.strokeStyle = ink.line; g.lineWidth = 1; for (const k of [1 / 3, 2 / 3, 1]) { g.beginPath(); g.arc(c, c, R * k, 0, 7); g.stroke(); } g.beginPath(); g.moveTo(c - R, c); g.lineTo(c + R, c); g.moveTo(c, c - R); g.lineTo(c, c + R); g.stroke();
   const fan = g.createConicGradient(sweep, c, c); fan.addColorStop(0, "rgb(62 207 214 / 0)"); fan.addColorStop(0.82, "rgb(62 207 214 / 0)"); fan.addColorStop(1, "rgb(62 207 214 / .34)"); g.fillStyle = fan; g.beginPath(); g.arc(c, c, R, 0, 7); g.fill();
   g.strokeStyle = ink.watch; g.lineWidth = 1.5; g.beginPath(); g.moveTo(c, c); g.lineTo(c + Math.cos(sweep) * R, c + Math.sin(sweep) * R); g.stroke();
-  S.heat.forEach((m, i) => {
-    const move = m.change[1] ?? 0, a = (i / S.heat.length) * Math.PI * 2 + 0.25, d = R * (0.14 + 0.8 * Math.min(1, Math.sqrt(Math.abs(move) / 4))), x = c + Math.cos(a) * d, y = c + Math.sin(a) * d, since = still ? 0 : (((sweep - a) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2), lit = 1 - since / (Math.PI * 2);
+  dots = S.heat.map((m, i) => {
+    const move = m.change[1] ?? 0, a = (i / S.heat.length) * Math.PI * 2 + 0.25, d = R * (0.14 + 0.8 * Math.min(1, Math.sqrt(Math.abs(move) / 4))), x = c + Math.cos(a) * d, y = c + Math.sin(a) * d, since = still || m.coin === over ? 0 : (((sweep - a) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2), lit = 1 - since / (Math.PI * 2);
     g.globalAlpha = 0.4 + 0.6 * lit; g.fillStyle = move < 0 ? ink.down : ink.up; g.beginPath(); g.arc(x, y, 3 + 2.5 * lit ** 6, 0, 7); g.fill();
+    if (m.coin === over) { g.globalAlpha = 1; g.strokeStyle = ink.watch; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 11, 0, 7); g.stroke(); }
     if (m.coin === lock) { const s = 9; g.globalAlpha = 1; g.strokeStyle = ink.head; g.lineWidth = 2; g.strokeRect(x - s, y - s, s * 2, s * 2); }
-    g.globalAlpha = m.coin === lock || still ? 1 : Math.max(0, W < 200 ? lit * 8 - 7 : lit * 1.8 - 0.9); g.fillStyle = ink.ink; g.font = `600 11.5px ${FONT}`; g.textBaseline = "middle"; g.textAlign = x > W - 58 ? "right" : "left"; g.fillText(short(m.coin), x + (x > W - 58 ? -13 : 13), y);
+    g.globalAlpha = m.coin === lock || m.coin === over || still ? 1 : Math.max(0, W < 200 ? lit * 8 - 7 : lit * 1.8 - 0.9); g.fillStyle = ink.ink; g.font = `600 11.5px ${FONT}`; g.textBaseline = "middle"; g.textAlign = x > W - 58 ? "right" : "left"; g.fillText(short(m.coin), x + (x > W - 58 ? -13 : 13), y); return { coin: m.coin, x, y };
   }); g.globalAlpha = 1;
 }
 let frame = 0;
-function animate(ms) { requestAnimationFrame(animate); if (!S || ms - frame < 32) return; spin += Math.min(100, ms - frame) * 0.00012; frame = ms; globe(ms / 1000); radar(ms / 1000); }
+function animate(ms) { requestAnimationFrame(animate); if (!S || ms - frame < 32) return; const dt = Math.min(100, ms - frame); spin += dt * 0.00012; orbit += dt * (over ? 0.0001 : 0.001); lean += (tilt - lean) * 0.08; frame = ms; globe(ms / 1000); radar(ms / 1000); }
 /** The words and numbers around the globe and the radar, and the strip of last hour's moves. */
 function board() {
   const net = S.positions.reduce((a, p) => a + p.net, 0), won = S.trades.filter((x) => x.net > 0).length, next = nextMeeting(), corner = (i, title, value, cls) => { const e = document.querySelectorAll(".corner")[i], b = el("b", cls ?? ""); e.replaceChildren(T(title), b); live(b, `corner${i}`, value[0], value[1]); };
@@ -597,11 +604,11 @@ function activity() {
     else if (e.type === "stop moved") add(e.t, "trade", "Moved", "head", tt`Moved the stop on ${short(e.coin)}, ${POT[e.pot]}`, e.what);
     else if (e.type === "plan") add(e.t, "decision", "Plan", "head", tt`New plan: ${who(e)}`, tt`Entry ${e.entry.type === "now" ? "now" : tt`${px(e.entry.lo)} to ${px(e.entry.hi)}`}, stop ${px(e.stop)}, target ${px(e.target)}. Accepted by the Skeptic.`);
     else if (e.type === "plan dropped" || e.type === "plan cancelled") add(e.t, "decision", "Drop", "soft", tt`${e.type === "plan dropped" ? "Dropped" : "Cancelled"} the ${short(e.coin)} plan, ${POT[e.pot]}`, e.what);
-    else if (e.type === "alert") add(e.t, "decision", "Alarm", "watch", "News watch woke the team", tt`${e.what}. ${e.why}`);
+    else if (e.type === "alert") add(e.t, "decision", "Alarm", e.drop ? "head" : "watch", e.drop ? "Fable looked for the reason of a fall" : "News watch woke the team", tt`${e.what}. ${e.why}`);
     else if (e.type === "limit") add(e.t, "trade", "Limit", "down", "Loss limit", e.what, "down");
   }
   for (const m of S.chat) {
-    if (m.from === "head") add(m.t, "decision", "Fable", "head", m.data?.plans.length ? tt`Fable proposed ${m.data.plans.length} ${m.data.plans.length === 1 ? "plan" : "plans"}` : "Fable decided: no new trade", m.text);
+    if (m.from === "head" && !m.data?.drop) add(m.t, "decision", "Fable", "head", m.data?.plans.length ? tt`Fable proposed ${m.data.plans.length} ${m.data.plans.length === 1 ? "plan" : "plans"}` : "Fable decided: no new trade", m.text);
     if (m.from === "skeptic") for (const v of m.data?.verdicts ?? []) if (!v.accept) add(m.t, "decision", "No", "skeptic", tt`Skeptic rejected ${side(v.side)} ${short(v.coin)}, ${POT[v.pot]}`, v.why);
     if (m.from === "code" && m.text.startsWith("Refused")) add(m.t, "decision", "Rule", "down", "Broke a risk rule", m.text);
   }
@@ -728,7 +735,22 @@ async function poll() {
 }
 addEventListener("resize", () => { if (S) { draw(); curve(); folds(); } });
 $("globe").onclick = (e) => { const c = pointedAt(e); if (c) toChart(c); };
-$("globe").onpointermove = (e) => { $("globe").style.cursor = pointedAt(e) ? "pointer" : "grab"; if (e.buttons) spin += e.movementX * 0.008; };
+/** The market under the pointer stands still long enough to read, and a small card shows its price and moves. */
+function peek(e, c) {
+  over = c ?? null; const box = $("peek"), m = S?.heat.find((x) => x.coin === c); if (still && S) { globe(1); radar(1); }
+  if (!m) return void (box.style.display = "none");
+  const moves = ["1 h", "4 h", "24 h"].map((n, i) => (m.change[i] === null ? null : `${T(n)}  ${m.change[i] < 0 ? "−" : "+"}${Math.abs(m.change[i]).toFixed(2)}%`)).filter(Boolean);
+  box.textContent = [long(c), px(S.px[c]), ...moves].join("\n"); box.style.display = "block"; box.style.left = `${Math.min(e.clientX + 16, innerWidth - box.offsetWidth - 8)}px`; box.style.top = `${Math.min(e.clientY + 16, innerHeight - box.offsetHeight - 8)}px`;
+}
+$("globe").onpointermove = (e) => {
+  const c = e.buttons ? null : pointedAt(e), r = $("globe").getBoundingClientRect(); $("globe").style.cursor = c ? "pointer" : e.buttons ? "grabbing" : "grab";
+  if (e.pointerType === "mouse") tilt = 0.38 + ((e.clientY - r.top) / r.height - 0.5) * 0.7;
+  if (e.buttons) { spin += e.movementX * 0.008; orbit += e.movementX * 0.06; } peek(e, c);
+};
+const spotted = (e) => { const r = $("radar").getBoundingClientRect(), far = (d) => Math.hypot(d.x - e.clientX + r.left, d.y - e.clientY + r.top), d = [...dots].sort((a, b) => far(a) - far(b))[0]; return d && far(d) < 22 ? d.coin : undefined; };
+$("radar").onpointermove = (e) => peek(e, spotted(e));
+$("radar").onclick = (e) => { const c = spotted(e); if (c) toChart(c); };
+$("globe").onpointerleave = $("radar").onpointerleave = (e) => { tilt = 0.38; peek(e); };
 
 /** One page at a time on narrow screens. The address keeps it, so the back button works. */
 const VIEWS = ["live", "trades", "markets", "team", "news"];
@@ -754,6 +776,7 @@ async function start() {
     for (const e of document.querySelectorAll("[aria-label]")) e.setAttribute("aria-label", T(e.getAttribute("aria-label")));
     for (const k in POT) POT[k] = T(POT[k]);
   }
+  document.documentElement.classList.toggle("still", still); $("motion").textContent = T(still ? "Turn motion on" : "Turn motion off"); $("motion").onclick = () => { localStorage.setItem("motion", still ? "on" : "off"); location.reload(); };
   tabs(); view(); poll(); if (!still) requestAnimationFrame(animate);
 }
 start();

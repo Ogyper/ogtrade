@@ -6,12 +6,14 @@ import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
 import * as C from "./calendar.mjs";
 import * as D from "./desk.mjs";
-import { atrs, link, read } from "./chart.mjs";
+import { atrs, chance, link, read } from "./chart.mjs";
+import { oddsView, readOdds } from "./odds.mjs";
+import { best, crowded, fromSectors, liquid, sectorsOf } from "./sectors.mjs";
 import { call, retry, TEAM } from "./agents.mjs";
 import { FEEDS, readFeeds } from "./feeds.mjs";
 import { accept, batch, texts } from "./translate.mjs";
 
-const HOUR = D.HOUR, COINS = Object.keys(D.COINS), MAX_RUNS = 10 /* per UTC day, the fixed meetings included */, MAX_FAST = 6 /* critical news per UTC day that goes straight to Fable */, MAX_SPREAD = 0.0015, NEWS_WAITS = [2e4, 6e4]; // a failed news scan is tried again after 20 and 60 seconds
+const HOUR = D.HOUR, COINS = Object.keys(D.COINS), MAX_RUNS = 10 /* per UTC day, the fixed meetings included */, DROPS = { BTC: 0.03, "xyz:SP500": 0.015 } /* a fall this big within six hours makes Fable look for the reason; 4% in a market we hold a long in */, MAX_DROPS = 4 /* per UTC day */, MAX_FAST = 6 /* critical news per UTC day that goes straight to Fable */, MAX_SPREAD = 0.0015, NEWS_WAITS = [2e4, 6e4]; // a failed news scan is tried again after 20 and 60 seconds
 /** The big picture. SP500 and GOLD are also traded, the others are only watched. */
 const WIDE = { "xyz:SP500": "S&P 500", "xyz:XYZ100": "Nasdaq 100", "xyz:TLT": "Long US bonds", "xyz:GOLD": "Gold", "xyz:CL": "Oil" };
 const at = (p) => fileURLToPath(new URL(p, import.meta.url));
@@ -24,16 +26,19 @@ const S = existsSync(FILE) ? JSON.parse(readFileSync(FILE, "utf8")) : {
   version: "v4", started: Date.now(), lastTick: 0, lastHour: 0, px: {}, desk: D.newDesk(), hold: null, found: [], chat: [], news: null, chart: null, slot: 0, lastRun: 0, lastAsked: 0, tries: 0, alarm: null,
   usage: { day: "", runs: 0, calls: 0, usd: 0 }, lessons: [], refusals: [], curve: [], events: [],
 };
-S.extra ??= []; S.alerts ??= []; S.urgent ??= []; // urgent: headlines that wait for the scout's check, or for Fable after it
+for (const [k, p] of Object.entries(S.desk?.plans ?? {})) if (p.pot === "long" && !p.room) delete S.desk.plans[k]; // made before long-term stops had to be wide
+S.extra ??= []; S.alerts ??= []; S.urgent ??= []; S.looked ??= {}; // urgent: headlines that wait for the scout's check, or for Fable after it
  if (typeof S.alarm === "string") S.alarm = null;
 S.found = S.found.filter((e) => !C.isHoliday(e));
 if (S.lastCoach) { for (const x of S.desk.trades) if (x.closed <= S.lastCoach) x.review ??= S.chat.find((c) => c.from === "coach" && c.t > x.closed)?.text ?? ""; delete S.lastCoach; } // older records: reviewed in a meeting
 S.results ??= {}; // results dates of stocks outside the 11
-S.universe ??= {}; S.guests ??= []; // stocks outside the 11: all of them, and those named in the last news report
+S.universe ??= {}; S.guests ??= []; // markets outside the 11: all of them, and those picked for the last decision
 S.shadows ??= []; // every plan the skeptic judged, followed on paper to its end
 const desks = () => [S.desk, ...S.shadows.filter((s) => s.desk).map((s) => s.desk)];
 const inUse = (list) => [...new Set(list.flatMap((d) => [...Object.values(d.pos), ...Object.values(d.plans)]).map((p) => p.coin))].filter((c) => !D.COINS[c]);
 const extras = () => [...new Set([...S.guests, ...inUse(desks())])]; // the stocks outside the 11 that need prices and candles now
+const known = () => ({ ...S.universe, ...S.px }); // names an agent may use, also of a held coin that fell off the list
+const SCAN = {}; // market outside the 11 -> its last chart scan
 const lost = {}; // held stock outside the 11 -> since when it has no price
 const WIDE_PX = {}, WIDE_BARS = {}; // filled when they load, trading never waits for them
 const BARS = {}, suspect = {}, calendar = () => [...C.EVENTS, ...S.found, ...Object.values(S.results)].sort((a, b) => a.t - b.t);
@@ -102,10 +107,10 @@ async function funding(coin) {
   if (!from.length) return [];
   return (await api({ type: "fundingHistory", coin, startTime: Math.min(...from) + 1 })).map((f) => ({ time: f.time, rate: Number(f.fundingRate) }));
 }
-/** All stocks outside the 11, for the news scout. On a failure the last list stays. */
+/** All markets outside the 11: stocks, funds, indexes, commodities, currencies and busy crypto coins. On a failure the last list stays. */
 async function loadUniverse() {
   try {
-    const [[meta, rows], about] = await Promise.all([api({ type: "metaAndAssetCtxs", dex: "xyz" }), api({ type: "perpConciseAnnotations" })]), all = D.otherStocks(meta, rows, about);
+    const [x, coins, about] = await Promise.all([api({ type: "metaAndAssetCtxs", dex: "xyz" }), api({ type: "metaAndAssetCtxs" }), api({ type: "perpConciseAnnotations" })]), all = { ...D.otherStocks(...x, about), ...D.otherStocks(...coins, about) };
     if (Object.keys(all).length) S.universe = all;
   } catch (e) { console.error("stock list:", e.message); }
 }
@@ -114,6 +119,16 @@ async function loadExtra(c) {
   const now = Date.now(), [h, d] = await Promise.all([history(c, "1h", 1500 * HOUR, now), history(c, "1d", 400 * 24 * HOUR, now)]);
   if (h.length < 48 || now - h.at(-1)[0] > 4 * HOUR) { delete BARS[c]; return false; }
   BARS[c] = { "1h": h, "4h": fourHours(h), "1d": d }; return true;
+}
+let scanning = false, nextScan = Date.now() + 2 * 6e4;
+/** Reads the hourly candles of one market outside the 11 every five seconds, so all of them once in about 15 minutes, and notes a fresh setup. One at a time keeps us under the exchange's request limit. */
+async function scanNext(now) {
+  if (scanning || running || now < nextScan || now % HOUR < 2 * 6e4) return;
+  for (const c in SCAN) if (!S.universe[c]) delete SCAN[c];
+  const hour = Math.floor(now / HOUR), c = Object.keys(S.universe).filter((x) => liquid(S.universe[x]) && SCAN[x]?.hour !== hour).sort((a, b) => (SCAN[a]?.t ?? 0) - (SCAN[b]?.t ?? 0))[0]; if (!c) return;
+  scanning = true;
+  try { const h = await history(c, "1h", 1500 * HOUR, now); SCAN[c] = { coin: c, t: now, hour, found: D.isCurrent(h, now) ? chance(h, fourHours(h)) : null }; }
+  catch (e) { SCAN[c] = { coin: c, t: now, hour, found: null }; nextScan = now + 6e4; console.error("chart scan:", e.message); } finally { scanning = false; }
 }
 /** After downtime or sleep: find stops and targets that were passed while nobody watched. Waiting plans are never filled backwards. */
 async function catchUp(now) {
@@ -126,8 +141,8 @@ async function catchUp(now) {
   log({ type: "gap", minutes: Math.round((now - from) / 6e4) });
   for (const [c, bars, rates] of seen) {
     for (const d of desks()) D.fund(d, c, rates, S.px[c]);
-    for (const s of S.shadows) if (s.state === "open" && s.coin === c) { const e = D.missed(s.desk, D.key(s.pot, c), bars, S.px[c], now); if (e) D.endShadow(s, e, now); }
-    for (const [k, p] of Object.entries(S.desk.pos)) if (p.coin === c) closed(D.missed(S.desk, k, bars, S.px[c], now));
+    for (const s of S.shadows) if (s.state === "open" && s.coin === c) { const e = D.missed(s.desk, D.key(s.pot, c), bars, S.px[c], now, marketShut); if (e) D.endShadow(s, e, now); }
+    for (const [k, p] of Object.entries(S.desk.pos)) if (p.coin === c) closed(D.missed(S.desk, k, bars, S.px[c], now, marketShut));
   }
 }
 function closed(e) {
@@ -172,14 +187,15 @@ async function marketRow(c, ctx) {
   const px = S.px[c], ago = (h) => (bars.length > h ? pct(px / bars.at(-h)[4] - 1) : null), depth = (side) => book.levels[side].filter((l) => Math.abs(l.px / px - 1) < 0.002).reduce((s, l) => s + l.px * l.sz, 0), bid = depth(0), ask = depth(1);
   return { coin: c, price: px, changePct: { h1: ago(1), h4: ago(4), h24: ago(24), d3: ago(72), d7: ago(168), d28: ago(672) }, fundingPctPerDay: round(ctx[c].funding * 2400, 4), openInterestUsd: Math.round(ctx[c].openInterest * px), volume24hUsd: Math.round(ctx[c].dayNtlVlm), bookBidShareNearPrice: round(bid / (bid + ask || 1)), spreadPct: round((book.levels[1][0]?.px / book.levels[0][0]?.px - 1) * 100, 3), last24hCloses: bars.slice(-24).map((r) => r[4]) };
 }
-/** The stocks outside the 11 that matter in this meeting, with prices, levels and their link to the S&P 500. One that fails is left out. */
-async function otherMarkets(raw) {
-  const before = S.guests; S.guests = D.nominated(raw, S.universe);
+/** The markets outside the 11 that matter in this decision, with prices, levels and their link to the S&P 500. One that fails is left out. They come from the scout, from the sectors in the news, and in a team meeting from the chart scan. */
+async function otherMarkets(raw, sectors, scans = []) {
+  const before = S.guests, named = D.nominated(raw, S.universe), near = fromSectors(sectors, S.universe, named, 6); S.guests = [...new Set([...named, ...near, ...scans.map((s) => s.coin)])];
   const ctx = await contexts().catch((e) => { S.guests = before; throw e; });
   const rows = await Promise.allSettled(extras().map(async (c) => {
     if (!(S.px[c] > 0)) S.px[c] = Number(ctx[c]?.midPx);
     if (!(S.px[c] > 0) || !(await loadExtra(c))) throw new Error("no price or too little history");
-    return { name: S.universe[c]?.name ?? short(c), maxLeverage: S.universe[c]?.maxLev ?? null, nextResults: S.results[c] ? new Date(S.results[c].t).toISOString() : "not known", ...await marketRow(c, ctx) };
+    const scan = scans.find((s) => s.coin === c)?.found, from = [named.includes(c) && "news scout", near.includes(c) && "sector in the news", scan && "chart scan"].filter(Boolean);
+    return { name: S.universe[c]?.name ?? short(c), kind: S.universe[c]?.kind ?? "not known", sectors: sectorsOf(c), pickedBy: from.length ? from : ["already held or followed"], ...(scan && { chartScan: scanView(scan) }), maxLeverage: S.universe[c]?.maxLev ?? null, nextResults: S.results[c] ? new Date(S.results[c].t).toISOString() : "not known", ...await marketRow(c, ctx) };
   }));
   const good = rows.filter((r) => r.status === "fulfilled").map((r) => r.value), names = good.map((r) => r.coin);
   const bad = extras().filter((c) => !names.includes(c)); if (bad.length) say("code", "head", `No usable data for ${bad.map(short).join(", ")}, so no trade there.`);
@@ -187,6 +203,7 @@ async function otherMarkets(raw) {
   const levels = measured(3, names), link = wider().linkToSP500;
   return good.map((r, i) => ({ ...r, linkToSP500: link[r.coin] ?? null, measuredLevels: levels[i] }));
 }
+const scanView = ({ side, score, ...s }) => ({ side: side > 0 ? "long" : "short", ...s });
 /** The big picture: index, bonds, gold and oil, and how much of each of our markets is only the S&P 500. */
 function wider() {
   const change = (bars, px) => Object.fromEntries([["h1", 1], ["h4", 4], ["h24", 24], ["d7", 168], ["d28", 672]].map(([k, h]) => [k, bars?.length > h ? pct(px / bars.at(-h)[4] - 1) : null]));
@@ -201,14 +218,17 @@ function calendarView(now) {
   const show = (e) => ({ name: e.name, utc: new Date(e.t).toISOString(), hoursFromNow: round((e.t - now) / HOUR, 1), markets: e.coins });
   return { justOut: calendar().filter((e) => e.t <= now && now - e.t < 24 * HOUR).map(show), next28Days: C.upcoming(calendar(), now).map(show), noDateYet: C.UNDATED };
 }
+const marketShut = (t) => !!C.stockHours(t).longClosure?.runsNow;
+/** The normal daily move per market as a share of its price, from closed daily candles. */
+const dayAtrs = () => Object.fromEntries([...COINS, ...extras()].filter((c) => BARS[c]?.["1d"]?.length >= 15).map((c) => { const b = BARS[c]["1d"]; return [c, atrs(b).at(-1) / b.at(-1)[4]]; }));
 const planView = (p) => ({ coin: p.coin, pot: p.pot, side: p.side > 0 ? "long" : "short", entry: p.entry, stop: p.stop, target: p.target, strength: p.strong ? "strong" : "normal", leverage: p.leverage, setup: p.setup, exitBy: p.exitBy ? new Date(p.exitBy).toISOString() : null, thesis: p.thesis, wrongIf: p.wrongIf, waitsUntil: new Date(p.expires).toISOString() });
 function deskView(now) {
   const d = S.desk, px = S.px;
   return { equity: round(D.equity(d, px)), start: D.START, holdInstead: round(holdEquity()), pots: Object.keys(D.POTS).map((k) => ({ pot: k, equity: round(D.potEquity(d, k, px)), start: D.POTS[k].start, newTradesAllowed: D.canOpen(d, k) })),
-    positions: Object.values(d.pos).map((p) => ({ coin: p.coin, pot: p.pot, side: p.side > 0 ? "long" : "short", entry: p.entry, stop: p.stop, target: p.target, liquidation: p.liq, leverage: p.leverage, sizeUsd: Math.round(p.qty * px[p.coin]), pnlUsd: round(D.openPnl(p, px[p.coin])), pnlR: round((p.side * p.qty * (px[p.coin] - p.entry)) / p.risk), hoursHeld: Math.round((now - p.opened) / HOUR), exitBy: p.exitBy ? new Date(p.exitBy).toISOString() : null, thesis: p.thesis, wrongIf: p.wrongIf })),
+    positions: Object.values(d.pos).map((p) => ({ coin: p.coin, pot: p.pot, side: p.side > 0 ? "long" : "short", entry: p.entry, stop: p.stop, ...(D.stopNow(p, marketShut(now)) !== p.stop && { stopUntilStocksOpen: round(D.stopNow(p, true), 4) }), target: p.target, liquidation: p.liq, leverage: p.leverage, sizeUsd: Math.round(p.qty * px[p.coin]), pnlUsd: round(D.openPnl(p, px[p.coin])), pnlR: round((p.side * p.qty * (px[p.coin] - p.entry)) / p.risk), hoursHeld: Math.round((now - p.opened) / HOUR), exitBy: p.exitBy ? new Date(p.exitBy).toISOString() : null, thesis: p.thesis, wrongIf: p.wrongIf })),
     waitingPlans: Object.values(d.plans).map(planView), recentRefusals: S.refusals,
     resultsPerSetup: Object.fromEntries(Object.entries(d.setups).map(([k, s]) => [k, { trades: s.n, wins: s.wins, averageR: round(s.r / s.n), netUsd: round(s.net) }])),
-    closedTrades: d.trades.slice(-10).map(tradeView), lessons: S.lessons.map((l) => l.text) };
+    closedTrades: d.trades.slice(-10).map(tradeView), worstLosses: D.worstLosses(d.trades, 6).map(tradeView), lessons: S.lessons.map((l) => l.text) };
 }
 const tradeView = (x) => ({ coin: x.coin, pot: x.pot, side: x.side > 0 ? "long" : "short", setup: x.setup, entry: x.entry, exit: x.price, netUsd: round(x.net), r: round(x.r), worstR: round(x.worstR), bestR: round(x.bestR), costsUsd: round(x.costs), fundingUsd: round(x.funding), leverage: x.leverage, hours: round((x.closed - x.opened) / HOUR, 1), exitReason: x.why, thesis: x.thesis, wrongIf: x.wrongIf, review: x.review ?? "not reviewed yet" });
 
@@ -246,12 +266,14 @@ function shocks(now) {
     if (Math.abs(move) > 2 * normal) raise(`${short(c)} moved ${pct(move)}% in ${Math.max(1, Math.round((now - from.t) / 6e4))} minutes, ${round(Math.abs(move) / normal, 1)} times a normal hour`);
   }
 }
+const ODDS = {}; // the last betting odds and their readings of the past hour
 const seen = new Map(), feeds = {}; let unread = [], watching = false, lastJudged = 0, readToday = [];
 /** Live headlines: code collects them, a small model says whether one must wake the team. Runs beside the price loop. */
 async function newsWatch(now) {
   if (watching) return; watching = true;
   try {
-    unread = [...await readFeeds(seen, feeds, now, inUse([S.desk]).map(short)), ...unread].slice(0, 150);
+    const [news, moved] = await Promise.all([readFeeds(seen, feeds, now, inUse([S.desk]).map(short)), readOdds(ODDS, now)]);
+    unread = [...moved.map((title) => ({ t: now, title, source: "Polymarket" })), ...news, ...unread].slice(0, 150);
     if (!unread.length || now - lastJudged < 2 * 6e4) return;
     const batch = unread; unread = []; lastJudged = now;
     readToday = [...readToday.filter((r) => now - r[0] < HOUR), [now, batch.length]];
@@ -281,7 +303,7 @@ async function checkNews() {
   const leave = () => { S.urgent = S.urgent.filter((x) => x !== u); };
   try {
     const moved = await sinceNews(COINS, u.published);
-    const out = await retry(() => agent("flash", { utc: new Date().toISOString(), headline: u.title, source: u.source, publishedUtc: new Date(u.published).toISOString(), watchSaid: u.watchSaid, earlierAlerts: S.alerts.slice(-6, -1).map((a) => a.title), markets: COINS.map((c) => ({ coin: c, price: S.px[c], movedSinceNewsPct: moved[c]?.movedPct ?? "not known" })), otherStocks: Object.entries(S.universe).map(([c, x]) => `${short(c)} (${x.name}; ${x.about}) ${x.change24hPct}% in 24h`) }), [3000]);
+    const out = await retry(() => agent("flash", { utc: new Date().toISOString(), headline: u.title, source: u.source, publishedUtc: new Date(u.published).toISOString(), watchSaid: u.watchSaid, bettingOdds: oddsView(ODDS, Date.now()), earlierAlerts: S.alerts.slice(-6, -1).map((a) => a.title), markets: COINS.map((c) => ({ coin: c, price: S.px[c], movedSinceNewsPct: moved[c]?.movedPct ?? "not known" })), otherStocks: Object.entries(S.universe).map(([c, x]) => `${short(c)} (${x.name}; ${x.kind}; ${x.about}) ${x.change24hPct}% in 24h`) }), [3000]);
     if (!S.urgent.includes(u)) return; // a team meeting took it meanwhile
     const way = C.newsRoute(out);
     say("news", "head", out.message, { flash: { value: out.value, status: out.status, source: out.source, hits: out.hits } });
@@ -291,6 +313,27 @@ async function checkNews() {
     else say("code", "all", way === "fast" ? "Critical, but no fast call is possible now. The team takes it at its next meeting." : "Not critical. The team takes it at its next meeting.");
   } catch { leave(); say("code", "all", "The quick check failed. The team takes the headline at its next meeting."); } finally { checking = false; }
 }
+let looking = false;
+/** The owner's rule: after a big fall Fable looks for the reason itself, at once and without a meeting. A real cause wakes the team, and a critical one leads to a trade decision at once. */
+async function whyDown(now) {
+  if (looking || running || S.desk.halted || (S.usage.day === new Date(now).toISOString().slice(0, 10) && (S.usage.drops ?? 0) >= MAX_DROPS)) return;
+  const held = Object.values(S.desk.pos).filter((p) => p.side > 0).map((p) => p.coin);
+  const c = [...new Set([...Object.keys(DROPS), ...held])].find((x) => BARS[x] && S.px[x] && C.bigDrop(BARS[x]["1h"], S.px[x], now, DROPS[x] ?? 0.04, S.looked[x])); if (!c) return;
+  looking = true; const d = C.bigDrop(BARS[c]["1h"], S.px[c], now, DROPS[c] ?? 0.04, S.looked[c]), what = `${short(c)} fell ${round(d.fall * 100, 1)}% in ${Math.max(1, Math.round((now - d.since) / HOUR))} h`;
+  newDay(now); S.usage.drops = (S.usage.drops ?? 0) + 1; S.looked[c] = { t: now, px: S.px[c] };
+  say("code", "head", `${what}. Fable looks for the reason now, without a meeting.`);
+  try {
+    const [moved, raw] = await Promise.all([sinceNews([...new Set([...COINS, ...inUse([S.desk])])], d.since), api({ type: "candleSnapshot", req: { coin: c, interval: "1h", startTime: now - 14 * HOUR, endTime: now } })]), desk = deskView(now);
+    const out = await agent("why", { utc: new Date(now).toISOString(), market: c, fall: what, fallBeganUtc: new Date(d.since).toISOString(), highest: d.from, priceNow: S.px[c], hours: raw.map((b) => ({ utc: new Date(b.t).toISOString().slice(0, 16), open: +b.o, high: +b.h, low: +b.l, close: +b.c, volume: +b.v })), moved, widerMarket: wider(), alarmsLast24h: S.alerts.filter((a) => now - a.t < 24 * HOUR), lastNewsReport: S.news && { hoursOld: round((now - S.news.t) / HOUR, 1), ...S.news.out }, calendar: calendarView(now), openTrades: desk.positions, waitingPlans: Object.values(S.desk.plans).map(planView) });
+    const t = Date.now(), title = `${what}: ${out.cause}`;
+    say("head", "all", out.message, { drop: { coin: c, status: out.status, value: out.value, source: out.source, hits: out.hits } });
+    S.alerts = [...S.alerts, { t, title, source: `Fable's own research, ${out.status === "false" ? "no cause found" : `${out.status}. ${out.source}`}`, why: out.message }].slice(-30); // the next meeting and the skeptic read it here
+    log({ type: "alert", drop: true, what: title, why: out.message });
+    if (C.newsRoute(out) === "drop" || out.status === "rumour") return; // nothing real behind the fall
+    raise(title, true); // wakes the team as soon as the hour rule allows, unless Fable decides first in a fast call
+    if (C.newsRoute(out) === "fast" && S.news && S.chart && fastUsed() < MAX_FAST) S.urgent = [...S.urgent, { t: S.alarm.t, why: title, title, source: out.source, published: d.since, watchSaid: out.cause, check: out }];
+  } catch { S.looked[c].t = now - 11.5 * HOUR; say("code", "all", "Fable's search for the reason failed. It is tried again in half an hour if the price is still that low."); } finally { looking = false; }
+}
 const fastUsed = () => (S.usage.day === new Date().toISOString().slice(0, 10) ? S.usage.fast ?? 0 : 0);
 function newDay(now) { const day = new Date(now).toISOString().slice(0, 10); if (S.usage.day !== day) S.usage = { day, runs: 0, calls: 0, usd: 0 }; }
 /** Critical news: Fable decides at once, without a team meeting. It is not a meeting, so the hour rule and the ten runs do not count here. */
@@ -298,8 +341,8 @@ async function fastCall(u) {
   running = true;
   const now = Date.now(); newDay(now); S.usage.fast = (S.usage.fast ?? 0) + 1; say("code", "head", `Critical news goes straight to Fable: ${u.title}.`);
   try {
-    const markets = await snapshot(now), others = await otherMarkets(u.check.hits), hits = u.check.hits.map((h) => D.fullName(h.coin)).filter((c) => S.px[c]);
-    const fast = { headline: u.title, source: u.source, publishedUtc: new Date(u.published).toISOString(), scoutCheck: u.check, movedSinceNews: await sinceNews([...new Set(["xyz:SP500", ...hits, ...inUse([S.desk]), ...COINS])], u.published) };
+    const markets = await snapshot(now), others = await otherMarkets(u.check.hits, u.check.sectors), hits = u.check.hits.map((h) => D.fullName(h.coin, known())).filter((c) => S.px[c]);
+    const fast = { headline: u.title, source: u.source, publishedUtc: new Date(u.published).toISOString(), scoutCheck: u.check, movedSinceNews: await sinceNews([...new Set(["xyz:SP500", ...hits, ...others.map((o) => o.coin), ...inUse([S.desk]), ...COINS])], u.published) };
     await decide(now, { fastCall: fast, ...factsFor(S.alarm?.why ?? u.why, now, markets, others) });
     if (S.alarm?.t <= now) S.alarm = null;
     lastPrices.length = 0; log({ type: "fast call", what: u.title, seconds: Math.round((Date.now() - now) / 1000), secondsFromNews: Math.round((Date.now() - u.published) / 1000) });
@@ -330,17 +373,19 @@ function dropUnchecked() {
   S.desk.plans = {}; log({ type: "plan dropped", what: "all waiting plans: no meeting could judge the breaking news" }); say("code", "all", "Dropped all waiting plans: no meeting could judge the breaking news.");
 }
 /** Everything Fable and the skeptic see. */
-const factsFor = (why, now, markets, others) => ({ utc: new Date().toISOString(), calledBecause: why, stockHours: C.stockHours(now), stockMarketMeetings: C.fixedMeetings(now).filter((m) => m.t > now).slice(0, 3).map((m) => ({ utc: new Date(m.t).toISOString(), what: m.name })), yourExtraMeetings: S.extra.map((m) => ({ utc: new Date(m.t).toISOString(), why: m.name })), breakingNewsLast24h: S.alerts.filter((a) => now - a.t < 24 * HOUR), calendar: calendarView(now), newsReport: { hoursOld: round((now - S.news.t) / HOUR, 1), ...S.news.out }, chartReport: S.chart.out, measuredLevels: measured(3), markets, otherMarkets: others, widerMarket: wider(), research: researchView(), desk: deskView(now) });
+const factsFor = (why, now, markets, others) => ({ utc: new Date().toISOString(), calledBecause: why, stockHours: C.stockHours(now), stockMarketMeetings: C.fixedMeetings(now).filter((m) => m.t > now).slice(0, 3).map((m) => ({ utc: new Date(m.t).toISOString(), what: m.name })), yourExtraMeetings: S.extra.map((m) => ({ utc: new Date(m.t).toISOString(), why: m.name })), breakingNewsLast24h: S.alerts.filter((a) => now - a.t < 24 * HOUR), calendar: calendarView(now), bettingOdds: oddsView(ODDS, now), newsReport: { hoursOld: round((now - S.news.t) / HOUR, 1), ...S.news.out }, chartReport: S.chart.out, measuredLevels: measured(3), longStopMinPct: Object.fromEntries([...new Set([...COINS, ...(others ?? []).map((o) => o.coin)])].map((c) => [c, Math.ceil(D.longRoom(dayAtrs()[c]) * 1000) / 10])), markets, otherMarkets: others, widerMarket: wider(), research: researchView(), desk: deskView(now) });
 /** Fable decides, code checks the limits, the skeptic judges, and what is left becomes live plans. */
 async function decide(now, facts) {
   const d = S.desk;
   const head = await agent(facts.fastCall ? "fast" : "head", facts), done = Date.now();
-  for (const l of [head.plans, head.cancel, head.manage]) for (const x of l) x.coin = D.fullName(x.coin);
+  for (const l of [head.plans, head.cancel, head.manage]) for (const x of l) x.coin = D.fullName(x.coin, known());
   S.refusals = [];
   const good = [], refuse = (p, by, reason) => S.refusals.push({ coin: p.coin, pot: p.pot, side: p.side, by, reason });
   for (const raw of head.plans.slice(0, 6)) {
-    const r = D.checkPlan(raw, S.px, done, Object.fromEntries(extras().filter((c) => BARS[c]).map((c) => [c, S.universe[c]?.maxLev]))), taken = d.pos[D.key(raw.pot, raw.coin)];
+    const r = D.checkPlan(raw, S.px, done, Object.fromEntries(extras().filter((c) => BARS[c]).map((c) => [c, S.universe[c]?.maxLev])), dayAtrs()), taken = d.pos[D.key(raw.pot, raw.coin)];
     if (taken || r.error) { refuse(raw, "code", taken ? "this pot already holds this market" : r.error); continue; }
+    const gone = (p, l) => l.some((x) => x.coin === p.coin && x.pot === p.pot), full = crowded(r.plan, [...Object.values(d.pos).filter((p) => !gone(p, head.manage.filter((m) => m.action === "close"))), ...Object.values(d.plans).filter((p) => !gone(p, head.cancel)), ...good]);
+    if (full) { refuse(raw, "code", `two other markets in "${full}" already go this way, a third is the same bet`); continue; }
     good.push(r.plan);
   }
   say("head", "all", head.message, { plans: good.map(planView), cancel: head.cancel, manage: head.manage });
@@ -354,7 +399,7 @@ async function decide(now, facts) {
     else if (m.action === "tighten" && D.tighten(p, m.stop, S.px[m.coin])) { log({ type: "stop moved", pot: m.pot, coin: m.coin, what: `stop now ${m.stop}. ${m.why}` }); say("code", "all", `Stop on ${short(m.coin)} moved to ${m.stop}.`); }
   }
   if (good.length) {
-    const v = await agent("skeptic", { plans: good.map((p, n) => ({ n: n + 1, ...planView(p) })), ...facts, desk: deskView(Date.now()) });
+    const v = await agent("skeptic", { plans: good.map((p, n) => { const a = D.alike(d.trades, p); return { n: n + 1, ...planView(p), pastTradesLikeThis: { ...a, averageR: a.averageR === null ? null : round(a.averageR), losses: a.losses.map(tradeView) } }; }), ...facts, desk: deskView(Date.now()) });
     const verdict = good.map((_, i) => v.verdicts.find((x) => x.n === i + 1));
     say("skeptic", "head", v.message, { verdicts: good.map((p, i) => ({ coin: p.coin, pot: p.pot, side: p.side > 0 ? "long" : "short", accept: verdict[i]?.accept === true, why: verdict[i]?.why ?? "no verdict" })) });
     good.forEach((p, i) => {
@@ -370,9 +415,10 @@ async function meet(why) {
   S.usage.runs++; say("code", "all", `Team called: ${why}.`);
   try {
     await loadUniverse();
-    const markets = await snapshot(now);
+    const markets = await snapshot(now), scans = best(SCAN, now, 8);
+    say("code", "all", `Chart scan: ${Object.values(SCAN).filter((s) => now - s.t < 1.5 * HOUR).length} other markets read. ${scans.length ? `Best setups: ${scans.map((s) => `${short(s.coin)} ${s.found.side > 0 ? "long" : "short"} (${s.found.setup}, ${s.found.tf})`).join(", ")}.` : "No fresh setup."}`);
     const jobs = [
-      retry(() => agent("news", { utc: new Date().toISOString(), calledBecause: why, fablesLastMessage: S.chat.findLast((c) => c.from === "head")?.text ?? null, calendar: calendarView(now), prices: markets.map(({ coin, price, changePct }) => ({ coin, price, changePct })), widerMarket: wider(), otherStocks: Object.entries(S.universe).map(([c, u]) => `${short(c)} (${u.name}; ${u.about}) ${u.price}, ${u.change24hPct}% in 24h, volume $${round(u.volume24hUsd / 1e6, 1)}M, spread ${u.spreadPct ?? "not known"}%`), yourLastReport: S.news?.out.items.map((i) => i.headline) ?? [], yourLastPrecedents: S.news?.out.precedents ?? [] }), NEWS_WAITS).then((out) => {
+      retry(() => agent("news", { utc: new Date().toISOString(), calledBecause: why, fablesLastMessage: S.chat.findLast((c) => c.from === "head")?.text ?? null, calendar: calendarView(now), bettingOdds: oddsView(ODDS, now), prices: markets.map(({ coin, price, changePct }) => ({ coin, price, changePct })), widerMarket: wider(), otherStocks: Object.entries(S.universe).map(([c, u]) => `${short(c)} (${u.name}; ${u.kind}; ${u.about}) ${u.price}, ${u.change24hPct}% in 24h, volume $${round(u.volume24hUsd / 1e6, 1)}M, spread ${u.spreadPct ?? "not known"}%`), chartScan: scans.map((s) => ({ coin: s.coin, ...scanView(s.found) })), yourLastReport: S.news?.out.items.map((i) => i.headline) ?? [], yourLastPrecedents: S.news?.out.precedents ?? [] }), NEWS_WAITS).then((out) => {
         S.news = { t: Date.now(), out }; say("news", "head", out.message, { items: out.items, releases: out.releases, fed: out.fed, ripples: out.ripples, precedents: out.precedents, candidates: out.candidates });
         const { found, added } = C.addFound(C.EVENTS, S.found, out.events, now); S.found = found; S.results = C.addResults(S.results, out.candidates, S.universe, now);
         for (const e of added) { log({ type: "event added", what: `${e.name}, ${new Date(e.t).toISOString()}, ${e.coins.join(" ")}, ${e.source}` }); say("code", "all", `Calendar: added ${e.name}.`); }
@@ -383,7 +429,7 @@ async function meet(why) {
     const [n, c] = await Promise.allSettled(jobs);
     if (c.status === "rejected") throw new Error("no chart report, so no new plans");
     if (n.status === "rejected") throw new Error("the news scan failed three times, so no new plans");
-    const others = await otherMarkets(S.news.out.candidates);
+    const others = await otherMarkets(S.news.out.candidates, S.news.out.sectors, scans);
     await decide(now, factsFor(why, now, markets, others));
     met(now);
   } catch (e) {
@@ -437,7 +483,7 @@ async function tick() {
   Object.assign(S.px, fresh);
   const full = COINS.every((c) => fresh[c]);
   if (full && S.lastTick && now - S.lastTick > 6e4) await catchUp(now);
-  for (const e of D.watch(d, fresh, now)) closed(e);
+  for (const e of D.watch(d, fresh, now, marketShut(now))) closed(e);
   if (!full) { status = `no fresh price for ${COINS.filter((c) => !fresh[c]).map(short).join(", ")}: no new trades`; return; }
   S.hold ??= Object.fromEntries(COINS.map((c) => [c, (D.START / COINS.length) * (1 - D.cost(c)) / S.px[c]]));
   for (const [k, p] of Object.entries(d.pos)) if (!D.COINS[p.coin]) { // a stock that left the exchange must not stay open for ever
@@ -449,10 +495,10 @@ async function tick() {
   S.lastTick = now; status = "running";
   if ((S.lastHour !== Math.floor(now / HOUR) || COINS.some((c) => !BARS[c])) && now % HOUR > 1e4 && now > nextHourTry) { nextHourTry = now + 3e4; await hourStep(now); }
   if (!S.curve.length || now - S.curve.at(-1)[0] >= 15 * 6e4) S.curve = [...S.curve, [now, round(D.equity(d, S.px)), round(holdEquity())]].slice(-6000);
-  shocks(now); newsWatch(now).catch((e) => console.error("news watch:", e.message)); translate(now);
+  scanNext(now); shocks(now); whyDown(now); newsWatch(now).catch((e) => console.error("news watch:", e.message)); translate(now);
   await runPlans(now, fresh);
   for (const s of S.shadows) if (s.desk && fresh[s.coin]) {
-    D.stepShadow(s, S.px, now, s.pot === "turbo" && !!C.blocksMargin(calendar(), s.coin, now), s.pot === "turbo" && !!C.forcesClose(calendar(), s.coin, now));
+    D.stepShadow(s, S.px, now, s.pot === "turbo" && !!C.blocksMargin(calendar(), s.coin, now), s.pot === "turbo" && !!C.forcesClose(calendar(), s.coin, now), marketShut(now));
     if (!s.desk) log({ type: "followed plan", coin: s.coin, pot: s.pot, side: s.side, accepted: s.accepted, state: s.state, r: s.r, why: s.exit });
   }
   if (now > nextReview && D.unreviewed(d)) reviewTrades();
@@ -463,15 +509,16 @@ async function tick() {
 }
 
 /** Price changes per market for the heat map, from closed hourly candles to the live price. */
-const heat = () => [...COINS, ...extras()].filter((c) => BARS[c] && S.px[c]).map((c) => ({ coin: c, change: [1, 4, 24, 168].map((h) => { const b = BARS[c]["1h"]; return b.length > h ? pct(S.px[c] / b.at(-h)[4] - 1) : null; }) }));
+const shown = () => [...new Set([...inUse(desks()), ...S.guests.slice(0, 6)])]; // the page stays readable: not every scanned market gets a button
+const heat = () => [...COINS, ...shown()].filter((c) => BARS[c] && S.px[c]).map((c) => ({ coin: c, change: [1, 4, 24, 168].map((h) => { const b = BARS[c]["1h"]; return b.length > h ? pct(S.px[c] / b.at(-h)[4] - 1) : null; }) }));
 const view = () => {
   const now = Date.now(), d = S.desk;
-  return { now, status, lastTick: S.lastTick, started: S.started, version: S.version, start: D.START, px: S.px, extras: extras().filter((c) => BARS[c]), names: Object.fromEntries([...new Set([...extras(), ...d.trades.map((x) => x.coin), ...S.events.map((x) => x.coin).filter(Boolean)])].filter((c) => !D.COINS[c]).map((c) => [short(c), S.universe[c]?.name ?? short(c)])), running, busy, team: Object.fromEntries(Object.entries(TEAM).map(([k, a]) => [k, { name: a.name, model: a.model }])),
+  return { now, status, lastTick: S.lastTick, started: S.started, version: S.version, start: D.START, px: S.px, extras: shown().filter((c) => BARS[c]), names: Object.fromEntries([...new Set([...extras(), ...d.trades.map((x) => x.coin), ...S.events.map((x) => x.coin).filter(Boolean)])].filter((c) => !D.COINS[c]).map((c) => [short(c), S.universe[c]?.name ?? short(c)])), running, busy, team: Object.fromEntries(Object.entries(TEAM).map(([k, a]) => [k, { name: a.name, model: a.model }])),
     equity: D.equity(d, S.px), hold: holdEquity(), dayStart: d.dayStart, maxDrawdown: d.maxDrawdown, costs: d.costs, funding: d.funding, dayLocked: d.dayLocked, halted: d.halted,
     pots: Object.entries(D.POTS).map(([k, p]) => ({ pot: k, label: p.label, start: p.start, equity: D.potEquity(d, k, S.px), halted: !!d.potHalted[k] })),
-    positions: Object.values(d.pos).map((p) => ({ ...p, price: S.px[p.coin], pnl: D.openPnl(p, S.px[p.coin]), net: D.openPnl(p, S.px[p.coin]) - p.fee + p.funding, closesBy: Math.min(p.exitBy ?? Infinity, D.POTS[p.pot].maxHours ? p.opened + D.POTS[p.pot].maxHours * HOUR : Infinity), r: (p.side * p.qty * (S.px[p.coin] - p.entry)) / p.risk })),
+    positions: Object.values(d.pos).map((p) => ({ ...p, own: D.setAside(p), stop: D.stopNow(p, marketShut(now)), price: S.px[p.coin], pnl: D.openPnl(p, S.px[p.coin]), net: D.openPnl(p, S.px[p.coin]) - p.fee + p.funding, closesBy: Math.min(p.exitBy ?? Infinity, D.POTS[p.pot].maxHours ? p.opened + D.POTS[p.pot].maxHours * HOUR : Infinity), r: (p.side * p.qty * (S.px[p.coin] - p.entry)) / p.risk })),
     plans: Object.values(d.plans), trades: [...d.trades].reverse(), setups: d.setups, lessons: S.lessons, chat: S.chat, chart: S.chart, news: S.news, usage: S.usage, maxRuns: MAX_RUNS, meetings: [...C.fixedMeetings(now).filter((m) => m.t > now).slice(0, 3), ...S.extra.filter((m) => m.t > now).map((m) => ({ ...m, extra: true }))].sort((a, b) => a.t - b.t), alarm: S.alarm, alerts: S.alerts.slice(-10), watch: { now: watching, feeds: Object.keys(FEEDS).length, answering: Object.values(feeds).filter((f) => now - f.ok < 10 * 6e4).length, lastRead: Math.max(0, ...Object.values(feeds).map((f) => f.ok)), lastJudged, lastHour: readToday.filter((r) => now - r[0] < HOUR).reduce((s, r) => s + r[1], 0) },
-    calendar: C.upcoming(calendar(), now), undated: C.UNDATED, research: { trials: lab?.trials ?? FINDINGS.trials, findings: FINDINGS.results, ideas: lab?.ideas ?? [] }, skeptic: D.shadowScore(S.shadows), followed: S.shadows.slice(-60).map(({ coin, pot, side, accepted, state, r, made }) => ({ coin, pot, side, accepted, state, r, made })), paths: D.planPaths(d, S.shadows, 7), refused: S.refusals.filter((x) => x.by === "code"), heat: heat(), wider: wider(), curve: S.curve, events: S.events };
+    calendar: C.upcoming(calendar(), now), undated: C.UNDATED, research: { trials: lab?.trials ?? FINDINGS.trials, findings: FINDINGS.results, ideas: lab?.ideas ?? [] }, skeptic: D.shadowScore(S.shadows), followed: S.shadows.slice(-60).map(({ coin, pot, side, accepted, state, r, made }) => ({ coin, pot, side, accepted, state, r, made })), paths: D.planPaths(d, S.shadows, 7), refused: S.refusals.filter((x) => x.by === "code"), heat: heat(), odds: { polymarket: ODDS.poly?.rows.length ?? 0, kalshi: ODDS.kalshi?.rows.length ?? 0, t: ODDS.poly?.t ?? null }, scan: { read: Object.values(SCAN).filter((x) => now - x.t < 1.5 * HOUR).length, of: Object.values(S.universe).filter(liquid).length, best: best(SCAN, now, 8).map((x) => ({ coin: x.coin, ...scanView(x.found) })) }, wider: wider(), curve: S.curve, events: S.events };
 };
 // Turkish for the page, kept beside the record and never inside it. Only while someone read the page in Turkish in the last two days.
 const TR_FILE = `${DIR}/tr.json`, turkish = existsSync(TR_FILE) ? JSON.parse(readFileSync(TR_FILE, "utf8")) : { seen: 0, map: {} }, failed = {};

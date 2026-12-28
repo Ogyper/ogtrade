@@ -70,6 +70,23 @@ export function read(b) {
   }
   return { price, atr, atrPct: Math.round((atr / price) * 1e4) / 100, supports: near.filter((z) => z.kind === "support").slice(0, 4), resistances: near.filter((z) => z.kind === "resistance").slice(0, 4), inside: near.filter((z) => z.kind === "price is inside"), recent, patterns: patterns(sw, atr, price) };
 }
+/** The freshest setup at a zone on 1 h or 4 h candles, for the scan of every market. Only with room for 2 times the risk before the next zone.
+ * The score only sorts the list. Our backtests found no edge in these setups alone. */
+export function chance(h, h4) {
+  const trend = h4.length >= 50 ? Math.sign(h4.at(-1)[4] - h4.slice(-50).reduce((s, r) => s + r[4], 0) / 50) : 0; let top = null;
+  for (const [tf, b, old] of [["1h", h, 3], ["4h", h4, 1]]) {
+    if (b.length < 100) continue;
+    const r = read(b);
+    for (const s of r.recent.filter((x) => x.barsAgo <= old)) {
+      const side = ["bounce", "breakout"].includes(s.setup) ? 1 : -1, risk = Math.max(side > 0 ? r.price - s.zone[0] + 0.5 * r.atr : s.zone[1] - r.price + 0.5 * r.atr, 0.011 * r.price); // costs need a stop at least 1.1% away
+      const next = side > 0 ? Math.min(...r.resistances.map((z) => z.lo)) : Math.max(...r.supports.map((z) => z.hi)), room = Number.isFinite(next) ? (side * (next - r.price)) / risk : null;
+      if ((side > 0 ? r.price <= s.zone[0] : r.price >= s.zone[1]) || (room !== null && room < 2)) continue;
+      const score = Math.min(s.touches, 6) + (tf === "4h" ? 3 : 0) + (trend === side ? 2 : trend === -side ? -2 : 0) - s.barsAgo;
+      if (!top || score > top.score) top = { tf, setup: s.setup, side, zone: s.zone, touches: s.touches, barsAgo: s.barsAgo, withTrend4h: trend === side, roomInRisks: room === null ? "no zone ahead" : Math.round(room * 10) / 10, score };
+    }
+  }
+  return top;
+}
 /** How strongly market `a` moves with market `b`: correlation, and the usual move of `a` when `b` moves 1%. Hourly bars, compared in steps of `step` hours over the last `days` days. */
 export function link(a, b, days = 30, step = 4) {
   const H = 36e5, other = new Map(b.map((r) => [r[0], r[4]])), own = new Map(a.map((r) => [r[0], r[4]])), from = (a.at(-1)?.[0] ?? 0) - days * 24 * H, x = [], y = [];

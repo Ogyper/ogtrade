@@ -48,6 +48,14 @@ export function leaveAlarm(alarm, why) {
   const rest = alarm?.news ? alarm.why.split(". Also: ").filter((x) => x !== why) : [];
   return alarm?.news ? (rest.length ? { ...alarm, why: rest.join(". Also: ") } : null) : alarm;
 }
+/** A big fall: `price` is `share` or more under the highest price of the last six hours. Null when it is not, or when the same market was looked at
+    in the last 12 hours and has not fallen by `share` again since. `bars` are hourly [t, o, h, l, c]. */
+export function bigDrop(bars, price, now, share, last = null) {
+  const recent = bars.filter((b) => b[0] >= now - 7 * 36e5); if (!recent.length || !(price > 0)) return null;
+  const top = recent.reduce((m, b) => (b[2] >= m[2] ? b : m)), fall = 1 - price / top[2];
+  if (fall < share || (last && now - last.t < 12 * 36e5 && price > last.px * (1 - share))) return null;
+  return { from: top[2], since: top[0], fall };
+}
 /** Where checked news goes: "fast" straight to Fable, "team" to the next meeting, "drop" nowhere. A rumour never takes the fast way. */
 export function newsRoute({ value, status }) {
   if (status === "false" || value === "none") return "drop";

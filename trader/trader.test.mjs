@@ -6,6 +6,8 @@ import * as C from "./calendar.mjs";
 import * as D from "./desk.mjs";
 import * as F from "./feeds.mjs";
 import * as K from "./chart.mjs";
+import * as X from "./sectors.mjs";
+import * as O from "./odds.mjs";
 import * as L from "../research/lab.mjs";
 import { readFileSync } from "node:fs";
 import { TR, translator } from "./tr.mjs";
@@ -22,7 +24,7 @@ const turbo = { pot: "turbo", leverage: 40, stop: 99, target: 104 };
 
 test("pots add up to the account", () => { near(D.equity(D.newDesk(), px), 1000); });
 test("a stop-out loses the planned share of its pot, costs included", () => {
-  for (const [pot, strength, loss] of [["long", "normal", 20], ["long", "strong", 30], ["day", "normal", 10.5]]) {
+  for (const [pot, strength, loss] of [["long", "normal", 30], ["long", "strong", 35], ["day", "normal", 24], ["day", "strong", 30]]) {
     const d = D.newDesk(), e = D.open(d, plan({ pot, strength }), px, T); assert.equal(e.type, "open");
     const [c] = D.watch(d, { ...px, BTC: 95 }, T); assert.equal(c.why, "stop"); near(c.net, -loss, 0.05); near(c.r, -1, 0.01);
     near(D.equity(d, px), 1000 + c.net);
@@ -32,14 +34,30 @@ test("a target pays at least twice the loss and fills at the target price", () =
   const d = D.newDesk(); D.open(d, plan(), px, T);
   const [c] = D.watch(d, { ...px, BTC: 120 }, T); assert.equal(c.price, 115); assert.ok(c.r > 2, String(c.r)); near(D.equity(d, px), 1000 + c.net);
 });
+test("a long-term stop needs room: 10%, or three normal days in a calm market", () => {
+  const check = (o, days = { BTC: 0.04 }) => D.checkPlan(raw({ stop: 90, target: 120, ...o }), px, T, {}, days);
+  assert.equal(check().plan.room, 0.1); assert.match(check({ stop: 91 }).error, /at least 10\.0%/); assert.ok(check({ stop: 95.5, target: 110 }, { BTC: 0.015 }).plan);
+  assert.match(check({ stop: 95 }, {}).error, /10\.0%/); // no daily history
+  assert.match(check({ entry: { type: "zone", lo: 98, hi: 101 }, stop: 90 }).error, /too close for a long/); assert.ok(check({ side: "short", stop: 110, target: 80 }).plan); assert.ok(check({ pot: "day", stop: 95 }).plan);
+  const d = D.newDesk(); D.open(d, check().plan, px, T); const p = d.pos["long|BTC"]; near(D.exposure(d, px, "long"), 30 / 0.1013, 0.1);
+  assert.equal(D.tighten(p, 95, 100), false); assert.equal(D.tighten(p, 107, 120), true); assert.equal(D.tighten(p, 100, 120), false);
+});
+test("a stock stop gets 1% more room while the real market is closed, high leverage and crypto do not", () => {
+  const C1 = "xyz:TSLA", at = (coin, o, price, shut) => { const d = D.newDesk(); D.open(d, plan({ coin, ...o }), px, T); return D.watch(d, { ...px, [coin]: price }, T, shut)[0]?.why; };
+  assert.equal(at(C1, {}, 94.5, true), undefined); assert.equal(at(C1, {}, 94.5, false), "stop"); assert.equal(at(C1, {}, 93.9, true), "stop"); assert.equal(at("BTC", {}, 94.5, true), "stop");
+  assert.equal(at(C1, { side: "short", stop: 105, target: 85 }, 105.5, true), undefined); assert.equal(at(C1, { pot: "turbo", leverage: 20, stop: 98, target: 107 }, 97.9, true), "stop");
+  const d = D.newDesk(); D.open(d, plan({ coin: C1 }), px, T);
+  assert.equal(D.missed(d, "long|" + C1, [[T, 98, 99, 94.5, 95]], 99, T, () => true), null);
+  near(D.missed(d, "long|" + C1, [[T, 94.5, 99, 94.2, 98]], 99, T, () => false).price, 94.5); // the bell rings with the price under the stop
+});
 test("bad plans are refused with a reason", () => {
-  assert.match(refused({ target: 108 }), /reward/); assert.match(refused({ stop: 105 }), /wrong side/); assert.match(refused({ stop: 99.6 }), /costs/);
+  assert.match(refused({ target: 107 }), /reward/); assert.match(refused({ stop: 105 }), /wrong side/); assert.match(refused({ stop: 99.6 }), /costs/);
   assert.match(refused({ coin: "DOGE" }), /market/); assert.match(refused({ coin: "toString" }), /market/); assert.match(refused({ pot: "toString" }), /pot/); assert.match(refused({ target: 90 }), /target/);
   assert.match(refused({ entry: { type: "zone", lo: null, hi: null } }), /prices/); assert.match(refused({ entry: { type: "zone", lo: 98, hi: 97 } }), /prices/); assert.match(refused({ setup: "gut" }), /setup/);
   assert.match(D.checkPlan(null, px, T).error, /market/);
 });
 test("the reward is measured from the worst edge of the entry", () => {
-  assert.match(refused({ entry: { type: "zone", lo: 96, hi: 100 }, stop: 95, target: 110 }), /reward/);
+  assert.match(refused({ entry: { type: "zone", lo: 96, hi: 100 }, stop: 95, target: 107 }), /reward/);
   assert.ok(plan({ entry: { type: "zone", lo: 96, hi: 97 }, stop: 94, target: 105 }));
 });
 test("entries: zone, breakout and breakdown, without chasing a jump", () => {
@@ -68,10 +86,22 @@ test("leverage caps: long pot 2x, day pot 4x, turbo stakes at most half the pot"
 });
 test("size shrinks in a drawdown", () => {
   assert.deepEqual([0, 0.049, 0.05, 0.1, 0.19].map(D.brake), [1, 1, 0.5, 0.25, 0.25]);
-  const d = D.newDesk(); d.peak = 1080; near(D.open(d, plan(), px, T).risk, 10);
+  const d = D.newDesk(); d.peak = 1080; near(D.open(d, plan(), px, T).risk, 15);
 });
 test("one position per pot and market, other pots stay free", () => {
   const d = D.newDesk(); D.open(d, plan(), px, T); assert.equal(D.open(d, plan(), px, T).type, "refused"); assert.equal(D.open(d, plan({ pot: "day" }), px, T).type, "open");
+});
+test("a big fall is measured from the high of six hours and reported once", () => {
+  const H = 36e5, now = 100 * H, bars = [[90 * H, 0, 200], [94 * H, 0, 100], [97 * H, 0, 99]]; // the 200 is too old to count
+  assert.equal(C.bigDrop(bars, 97.5, now, 0.03), null);
+  const d = C.bigDrop(bars, 96.9, now, 0.03); assert.equal(d.from, 100); assert.equal(d.since, 94 * H); near(d.fall, 0.031);
+  assert.equal(C.bigDrop(bars, 96, now, 0.03, { t: now - H, px: 96.9 }), null);
+  assert.ok(C.bigDrop(bars, 93.9, now, 0.03, { t: now - H, px: 96.9 })); assert.ok(C.bigDrop(bars, 96, now, 0.03, { t: now - 13 * H, px: 96.9 }));
+  assert.equal(C.bigDrop([], 96, now, 0.03), null);
+});
+test("money set aside: size over the limit of the pot, or the stake", () => {
+  const at = (pot, stake = null) => D.setAside({ pot, stake, qty: 2, entry: 400 });
+  assert.deepEqual([at("long"), at("day"), at("turbo", 25)], [400, 200, 25]);
 });
 test("time limit closes day trades after 24 h, long trades stay", () => {
   const d = D.newDesk(); D.open(d, plan(), px, T); D.open(d, plan({ pot: "day" }), px, T);
@@ -241,12 +271,62 @@ test("results dates of other stocks and general events guard their high leverage
   assert.ok(C.blocksMargin([{ t: T + H, coins: ["xyz:SP500"] }], "xyz:MU", T)); assert.ok(!C.blocksMargin([{ t: T + H, coins: ["xyz:SP500"] }], "BTC", T));
   assert.equal(C.addFound([], [], [{ name: "NYSE closed for Christmas (time shown is the usual open)", utc: iso(30), coins: ["xyz:SP500"], source: "nyse.com" }], T).added.length, 0);
 });
-test("the list of other stocks leaves out the 11, currencies, commodities and delisted names", () => {
-  const row = { midPx: "10", prevDayPx: "8", dayNtlVlm: "5", impactPxs: ["9.99", "10.01"] }, names = ["xyz:USAR", "xyz:NVDA", "xyz:JPY", "xyz:OLD", "xyz:NOPX"];
-  const u = D.otherStocks({ universe: names.map((name) => ({ name, ...(name === "xyz:OLD" && { isDelisted: true }) })) }, names.map((n) => (n === "xyz:NOPX" ? { midPx: null } : row)), names.map((n) => [n, { category: n === "xyz:JPY" ? "fx" : "stocks", displayName: n }]));
-  assert.deepEqual(Object.keys(u), ["xyz:USAR"]); assert.equal(u["xyz:USAR"].change24hPct, 25); assert.equal(u["xyz:USAR"].spreadPct, 0.2);
-  assert.deepEqual(D.nominated([{ coin: "USAR" }, { coin: "xyz:USAR" }, { coin: "MP" }, { coin: "__proto__" }, null], u), ["xyz:USAR"]);
-  assert.equal(D.fullName("BTC"), "BTC"); assert.equal(D.fullName("NVDA"), "xyz:NVDA");
+test("the list of other markets holds stocks, commodities, currencies and busy coins, never the 11 or delisted names", () => {
+  const row = { midPx: "10", prevDayPx: "8", dayNtlVlm: "5", impactPxs: ["9.99", "10.01"] }, names = ["xyz:USAR", "xyz:NVDA", "xyz:JPY", "xyz:OLD", "xyz:NOPX", "xyz:STX"], about = names.map((n) => [n, { category: n === "xyz:JPY" ? "fx" : "stocks", displayName: n }]);
+  const u = D.otherStocks({ universe: names.map((name) => ({ name, ...(name === "xyz:OLD" && { isDelisted: true }) })) }, names.map((n) => (n === "xyz:NOPX" ? { midPx: null } : row)), about);
+  assert.deepEqual(Object.keys(u), ["xyz:USAR", "xyz:JPY", "xyz:STX"]); assert.equal(u["xyz:USAR"].change24hPct, 25); assert.equal(u["xyz:USAR"].spreadPct, 0.2); assert.equal(u["xyz:JPY"].kind, "currency");
+  const coins = D.otherStocks({ universe: ["BTC", "SOL", "STX", "TINY"].map((name) => ({ name })) }, ["9e9", "9e9", "9e9", "9e5"].map((dayNtlVlm) => ({ ...row, dayNtlVlm })), about);
+  assert.deepEqual(Object.keys(coins), ["SOL"]); assert.equal(coins.SOL.kind, "crypto"); // BTC is one of the 11, STX is also a stock, TINY has no volume
+  assert.deepEqual(D.nominated([{ coin: "USAR" }, { coin: "xyz:USAR" }, { coin: "MP" }, { coin: "__proto__" }, null, { coin: "SOL" }], { ...u, ...coins }), ["xyz:USAR", "SOL"]);
+  assert.equal(D.fullName("BTC"), "BTC"); assert.equal(D.fullName("NVDA"), "xyz:NVDA"); assert.equal(D.fullName("SOL", coins), "SOL");
+});
+test("sectors: two markets of one sector in one direction are enough", () => {
+  const p = (coin, side) => ({ coin, side }), chips = [p("xyz:NVDA", 1), p("xyz:AMD", 1)];
+  assert.equal(X.crowded(p("xyz:MU", 1), chips), "chips"); assert.equal(X.crowded(p("xyz:MU", -1), chips), null);
+  assert.equal(X.crowded(p("xyz:AMD", 1), chips), null); // another pot or a new plan in the same market
+  assert.equal(X.crowded(p("xyz:SOXS", -1), chips), "chips"); assert.equal(X.crowded(p("xyz:SOXS", 1), chips), null); // this fund rises when chips fall
+  assert.equal(X.crowded(p("SOL", 1), [p("BTC", 1), p("BTC", 1)]), null); assert.equal(X.crowded(p("SOL", 1), [p("BTC", 1), p("HYPE", 1)]), "crypto");
+  for (const c of Object.keys(D.COINS)) assert.ok(X.sectorsOf(c).length, c);
+});
+test("sectors: news brings the busiest liquid markets of each sector in turns", () => {
+  const m = (volume24hUsd, spreadPct = 0.05) => ({ volume24hUsd, spreadPct }), u = { "xyz:CL": m(9e6), "xyz:BRENTOIL": m(8e6), "xyz:XLE": m(7e6, 0.4), "xyz:SILVER": m(6e6), "xyz:HO": m(1e5), SOL: m(9e9) };
+  assert.deepEqual(X.fromSectors(["oil and gas", "precious metals", "nonsense"], u, [], 6), ["xyz:CL", "xyz:SILVER", "xyz:BRENTOIL"]);
+  assert.deepEqual(X.fromSectors(["oil and gas"], u, ["xyz:CL"], 1), ["xyz:BRENTOIL"]); assert.deepEqual(X.fromSectors(undefined, u, [], 6), []);
+});
+test("chart scan: best setups first, old ones out, one sector not three times", () => {
+  const now = 9e12, s = (coin, score, t = now, side = 1) => [coin, { coin, t, found: score === null ? null : { side, score } }], scans = Object.fromEntries([s("xyz:MU", 9), s("xyz:AMD", 8), s("xyz:INTC", 7), s("SOL", 5), s("xyz:EUR", 20, now - 2 * 36e5), s("xyz:CL", null)]);
+  assert.deepEqual(X.best(scans, now, 8).map((x) => x.coin), ["xyz:MU", "xyz:AMD", "SOL"]); assert.equal(X.best(scans, now, 1).length, 1);
+});
+test("chart scan: a fresh bounce with room is found, one under a near resistance is not", () => {
+  const wave = (top) => { const b = []; for (let i = 0; i < 300; i++) { const x = 100 + (top - 100) * (0.5 - 0.5 * Math.cos((i / 24) * 2 * Math.PI)); b.push([i * 36e5, x, x + 0.3, x - 0.3, x]); } b.length = 288; return [...b, [288 * 36e5, 100.4, 100.6, 99.6, 100.5], [289 * 36e5, 100.5, 101.4, 99.65, 101.2]]; };
+  const far = K.chance(wave(110), []); assert.equal(far?.setup, "bounce"); assert.equal(far.side, 1); assert.ok(far.roomInRisks >= 2); assert.equal(K.chance(wave(102.5), []), null); assert.equal(K.chance([], []), null);
+});
+const NOW = Date.parse("2026-12-25T12:00:00Z"), bet = (id, p, more = {}) => ({ id, question: `Q${id}?`, groupItemTitle: `A${id}`, outcomes: '["Yes", "No"]', outcomePrices: JSON.stringify([String(p), String(1 - p)]), active: true, closed: false, endDate: "2027-01-28T00:00:00Z", spread: 0.01, volume24hr: 60000, liquidityNum: 50000, oneDayPriceChange: 0.05, ...more });
+test("odds: open questions with money in them, no price bets, no broken rows", () => {
+  const rows = O.polymarket([{ id: 1, title: "Fed <b>Decision</b>\nin January?", markets: [bet(1, 0.88), bet(2, 0.1), bet(3, 0.5, { closed: true }), bet(4, 0.5, { spread: 0.4 }), bet(5, 0.5, { outcomePrices: "x" }), bet(6, 0.5, { endDate: "2026-12-01T00:00:00Z" })] }, { id: 1, title: "same again", markets: [bet(1, 0.88)] }, { id: 2, title: "What price will Bitcoin hit in December?", markets: [bet(7, 0.5)] }, { id: 3, title: "Tiny", markets: [bet(8, 0.5, { volume24hr: 10 })] }, null], NOW);
+  assert.equal(rows.length, 1); assert.equal(rows[0].question, "Fed Decision in January?"); assert.deepEqual(rows[0].answers.map((a) => a.answer), ["A1", "A2"]);
+  assert.deepEqual(O.polymarket({ error: 1 }, NOW), []);
+  const v = O.oddsView({ poly: { t: NOW, rows } }, NOW); assert.equal(v.polymarket[0].answers[0].chancePct, 88); assert.equal(v.polymarket[0].answers[0].points24h, 5);
+  assert.equal(O.oddsView({ poly: { t: NOW - 3 * 36e5, rows } }, NOW), "not known now"); assert.equal(O.oddsView({}, NOW), "not known now");
+});
+test("odds: Kalshi gives the next event and the answers nearest to 50%", () => {
+  const m = (event_ticker, close_time, yes_sub_title, b, a) => ({ event_ticker, close_time, title: "CPI?", yes_sub_title, yes_bid_dollars: b, yes_ask_dollars: a });
+  const k = O.kalshi("CPI", [m("LATER", "2027-12-10T00:00:00Z", "x", "0.5", "0.52"), m("NEXT", "2027-01-13T00:00:00Z", "Above 3.2%", "0.80", "0.84"), m("NEXT", "2027-01-13T00:00:00Z", "Above 3.3%", "0.34", "0.36"), m("NEXT", "2027-01-13T00:00:00Z", "Above 9%", "0.00", "0.09"), m("NEXT", "2027-01-13T00:00:00Z", "wide", "0.10", "0.90")], NOW);
+  assert.deepEqual(k.answers, [{ answer: "Above 3.3%", chancePct: 35 }, { answer: "Above 3.2%", chancePct: 82 }]); assert.equal(O.kalshi("CPI", undefined, NOW), null);
+});
+test("odds: a jump within an hour is said once, a slow drift or a small question never", () => {
+  const rows = (p, more) => O.polymarket([{ id: 1, title: "Truce?", markets: [bet(1, p, more)] }], NOW), past = {}, m = 6e4;
+  assert.deepEqual(O.jumps(rows(0.2), past, NOW), []); assert.deepEqual(O.jumps(rows(0.3), past, NOW + 10 * m), []);
+  assert.deepEqual(O.jumps(rows(0.6), past, NOW + 20 * m), ["Odds moved from 20% to 60% in 20 minutes: Truce?"]); assert.deepEqual(O.jumps(rows(0.6), past, NOW + 25 * m), []);
+  const slow = {}; O.jumps(rows(0.2), slow, NOW); assert.deepEqual(O.jumps(rows(0.6), slow, NOW + 61 * m), []);
+  const small = {}; O.jumps(rows(0.2, { volume24hr: 2e4 }), small, NOW); assert.deepEqual(O.jumps(rows(0.6, { volume24hr: 2e4 }), small, NOW + m), []);
+  const dying = {}, end = { endDate: "2026-12-26T00:00:00Z" }; O.jumps(rows(0.6, end), dying, NOW); assert.deepEqual(O.jumps(rows(0.1, end), dying, NOW + m), []);
+});
+test("past losses: the worst first, and like for like with the full record", () => {
+  const t = (coin, side, setup, r) => ({ coin, side, setup, r, net: r * 10 }), all = [t("BTC", -1, "reject", -1), t("BTC", 1, "trend", 2), t("ETH", -1, "reject", -1.4), t("SOL", 1, "reject", -3), t("BTC", -1, "news", 1)];
+  assert.deepEqual(D.worstLosses(all, 2).map((x) => x.coin), ["SOL", "ETH"]);
+  const a = D.alike(all, { coin: "BTC", side: -1, setup: "reject" }); assert.equal(a.trades, 3); assert.equal(a.wins, 1); assert.ok(Math.abs(a.averageR + 1.4 / 3) < 1e-9); assert.deepEqual(a.losses.map((x) => x.coin), ["ETH", "BTC"]);
+  assert.deepEqual(D.alike([], { coin: "BTC", side: 1, setup: "x" }), { trades: 0, wins: 0, averageR: null, losses: [] });
 });
 test("two meetings are never less than an hour apart", () => {
   const at = (s) => Date.parse(`2026-12-23T${s}:00Z`), night = at("06:00"); // fixed meetings at 14:10, 17:45 and 21:10 UTC

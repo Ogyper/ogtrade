@@ -33,17 +33,19 @@ It trades paper money on real prices. There is no proof that it makes money, and
 5. Code waits for the price and opens the trade. It also watches the stop, every five seconds.
 6. When the trade closes, the Coach reviews it. Fable and the Skeptic read the lessons before the next plan.
 
+When bitcoin, the S&P 500 or a market the desk owns falls hard, Fable does not wait for a meeting. It searches the web for the reason. A real one wakes the team, and a critical one goes straight to a trade decision, with the Skeptic as judge.
+
 An agent can only propose. It cannot open a trade, move money or change a limit.
 
 ## The risk limits
 
 | Pot | Start | Lost at the stop | Limit |
 |---|---|---|---|
-| Long term | $500 | 4%, strong plan 6% | 2x |
-| Day | $300 | 3.5%, strong plan 5% | 4x, closed after 24 hours |
+| Long term | $500 | 6%, strong plan 7% | 2x |
+| Day | $300 | 8%, strong plan 10% | 4x, closed after 24 hours |
 | High leverage | $200 | a stake of 10%, strong plan 15% | 20 to 40x, closed after 48 hours |
 
-The target must be at least twice the risk after costs. Down 5% in a day stops new trades for that day. Down 20% from the peak closes everything.
+The target must be at least twice the risk after costs, or 1.5 times for long-term trades. Down 5% in a day stops new trades for that day. Down 20% from the peak closes everything.
 
 ## Install
 
@@ -81,14 +83,15 @@ To run it on a server, see [deploy](deploy/README.md).
 | `trader/desk.mjs` | The paper account and every risk limit |
 | `trader/bot.mjs` | The loop: prices, alarms, meetings |
 | `trader/chart.mjs` | Swings, zones, patterns |
-| `trader/feeds.mjs`, `trader/calendar.mjs` | News sources and events |
+| `trader/feeds.mjs`, `trader/odds.mjs`, `trader/calendar.mjs` | News sources, betting odds and events |
+| `trader/sectors.mjs` | Which stocks and coins belong together |
 | `trader/room.html` | The page, in English and Turkish |
 | `trader/public.mjs` | The watch-only site |
 | `research/` | The rule tests |
 
 ## What the tests said
 
-30 trading rules were tested with costs included: breakouts, trends, dips, support and resistance, funding. None earned a place, and neither did the Research agent's first idea on the live desk. The details are in [research/RESULTS.md](research/RESULTS.md). That is why the desk uses a chart level to place an entry or a stop, never as the only reason to trade.
+38 trading rules were tested with costs included: breakouts, trends, dips, support and resistance, funding, fair value gaps and liquidity sweeps. None earned a place, and neither did the Research agent's first idea on the live desk. The details are in [research/RESULTS.md](research/RESULTS.md) and [research/findings.json](research/findings.json). That is why the desk uses a chart level to place an entry or a stop, never as the only reason to trade.
 
 ## Safety
 

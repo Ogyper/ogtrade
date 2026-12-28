@@ -16,6 +16,7 @@ export const FEEDS = {
   "Federal Reserve": ["https://www.federalreserve.gov/feeds/press_all.xml", 2],
   "Google News, companies": [google("(Nvidia OR Tesla OR Anthropic OR SpaceX OR Apple OR \"Meta Platforms\") stock"), 3],
   "Google News, economy": [google("(\"Federal Reserve\" OR inflation OR tariffs OR \"S&P 500\" OR \"Treasury yields\")"), 3],
+  "Google News, commodities": [google("(\"crude oil\" OR OPEC OR \"natural gas\" OR silver OR copper OR \"rare earth\")"), 3],
   "Google News, crypto": [google("(bitcoin OR ethereum OR hyperliquid)"), 3],
 };
 const TICKERS = new Set(Object.keys(COINS).filter((c) => COINS[c] === "stock").map((c) => c.replace("xyz:", "")));
