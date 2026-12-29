@@ -10,9 +10,12 @@ import * as X from "./sectors.mjs";
 import * as O from "./odds.mjs";
 import * as L from "../research/lab.mjs";
 import { readFileSync } from "node:fs";
+import { Script } from "node:vm";
 import { TR, translator } from "./tr.mjs";
 import { accept, batch, texts } from "./translate.mjs";
-import { copies, counter, limit, open, site } from "./public.mjs";
+import { createHash } from "node:crypto";
+import { isEvm, isSol, pool, qr, reading, sign, words } from "./gifts.mjs";
+import { box, copies, counter, limit, open, site } from "./public.mjs";
 
 const T = Date.parse("2026-12-22T10:00:00Z"), H = D.HOUR, DAY = 24 * H;
 const px = Object.fromEntries(Object.keys(D.COINS).map((c) => [c, 100]));
@@ -452,3 +455,37 @@ test("doubt: a plan the skeptic rejects goes live at half size and counts as liv
   const s = D.newShadow({ ...plan(), doubt: "thin reason" }, false, "no", T); assert.deepEqual([s.accepted, s.live], [false, true]);
   half.pos[k].opened = T + 5; assert.equal(D.planPaths(half, [s], 5)[0].end, "open");
 });
+
+test("both pages hand out the picture of the robots", async () => {
+  let head, sent; const r = { writeHead: (c, h) => ((head = [c, h["content-type"]]), { end: (x) => (sent = x) }) };
+  await site("<script></script>")({ method: "GET", url: "/crew.webp", headers: {} }, r);
+  assert.deepEqual(head, [200, "image/webp"]); assert.equal(sent.subarray(8, 12).toString(), "WEBP");
+  assert.match(readFileSync(new URL("./bot.mjs", import.meta.url), "utf8"), /"\/crew\.webp"/);
+});
+test("a donation counts once, even when a chain reader answers with an old balance", () => {
+  let s, sum = 0; for (const a of [5, 5, 8, 5, 8, 8, 8, 5, 8, 8]) { const r = reading(s, a); s = r.next; sum += r.came; } assert.equal(sum, 3); // money from before is not a donation
+  for (let i = 0; i < 10; i++) s = reading(s, 1).next; assert.deepEqual(s, { at: 1 }); // the owner took money out
+  s = reading(s, 4).next; assert.equal(reading(s, 4).came, 3);
+});
+test("donations fill a missed week only when they are enough, and the rest moves on", () => {
+  const goal = { need: 150, from: 20, weeks: [{ from: 0, until: 10, made: 100 }, { from: 10, until: 20, made: -10 }] }, g = (t, usd) => ({ t, usd });
+  assert.deepEqual(pool([g(3, 70), g(15, 30), g(25, 5)], goal), { week: 55, saved: [10] });
+  assert.deepEqual(pool([], { ...goal, weeks: [] }), { week: 0, saved: [] });
+  assert.equal(box(null, goal), null); assert.equal(box({ to: { sol: {} }, gifts: [{ ...g(25, 5), from: "sender" }] }, goal).last[0].from, undefined); assert.deepEqual(box({ to: {}, gifts: [g(25, 0.02)] }, goal).last, []);
+});
+test("only real public addresses are taken, and each gets a code", () => {
+  assert.ok(isEvm("0x000000000000000000000000000000000000dEaD") && isSol("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v")); assert.ok(!isEvm("0x12") && !isSol("0OIl") && !isSol(undefined));
+  assert.equal(createHash("sha1").update(qr("0x000000000000000000000000000000000000dEaD")).digest("hex").slice(0, 12), "5abe88cc4edd"); // this one was read back with a QR reader
+});
+test("a donor's name and note are plain words, and signing never changes the sum", () => {
+  for (const bad of ["see www.x.com", "buy at pump.fun", "https://a", "@handle", "0x00000000dead", "EPjFWdd5AufqSSqeM2qN1xzybapC8G4w", "a".repeat(91)]) assert.equal(words(bad, 90), null, bad);
+  assert.equal(words(" Hold\n the\u202e line. Go! ", 90), "Hold the line. Go!"); assert.equal(words("Çağrı <b>", 24), "Çağrı <b>"); assert.equal(words(undefined, 24), "");
+  const l = [{ t: 1, usd: 100, amount: 2, coin: "SOL", chain: "Solana" }], tx = { chain: "Solana", coin: "SOL", amount: 0.5 };
+  assert.equal(sign(l, { ...tx, coin: "USDC" }, "A", ""), false); assert.equal(sign(l, tx, "A", "go"), true); assert.deepEqual(l.map((g) => [g.usd, g.name]), [[75, undefined], [25, "A"]]);
+  assert.equal(sign(l, { ...tx, amount: 1.5 }, "B", ""), true); assert.equal(sign(l, tx, "C", ""), false); assert.deepEqual(l.map((g) => g.name), ["B", "A"]); assert.equal(sign([{ t: 1, usd: 0.5, amount: 0.01, coin: "SOL", chain: "Solana" }], { ...tx, amount: 0.01 }, "D", ""), null);
+});
+test("a visitor can write nothing but a signature, and only as JSON", async () => {
+  const go = async (method, url, headers) => { let c; await site("<script></script>")({ method, url, headers }, { writeHead: (x) => ((c = x), { end() {} }) }); return c; };
+  assert.equal(await go("POST", "/api/sign", { "content-type": "text/plain" }), 400); assert.equal(await go("POST", "/api/state", {}), 405); assert.equal(await go("POST", "/hide", { "content-type": "application/json" }), 405);
+});
+test("the page script parses", () => { for (const [, js] of readFileSync(new URL("./room.html", import.meta.url), "utf8").matchAll(/<script>([\s\S]*?)<\/script>/g)) new Script(js); }); // two names that clash leave an empty page

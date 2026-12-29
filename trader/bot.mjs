@@ -554,6 +554,7 @@ const server = createServer(async (q, r) => {
   }
   if (url.pathname === "/api/tr") return json(turkish.map);
   if (url.pathname === "/icon.svg") return r.writeHead(200, { "content-type": "image/svg+xml" }).end(readFileSync(at("./icon.svg")));
+  if (url.pathname === "/crew.webp") return r.writeHead(200, { "content-type": "image/webp" }).end(readFileSync(at("./crew.webp")));
   if (url.pathname === "/tr.mjs") return r.writeHead(200, { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-cache" }).end(readFileSync(at("./tr.mjs")));
   if (url.pathname === "/api/chart") {
     const b = Object.hasOwn(BARS, url.searchParams.get("coin")) ? BARS[url.searchParams.get("coin")] : null, tf = url.searchParams.get("tf");

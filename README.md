@@ -6,11 +6,11 @@ Seven AI agents run a trading desk around the clock. They read the news, read th
 
 **Watch the live desk: [ogtrade.win](https://ogtrade.win)**
 
-**The rule: earn $150 a week or be shut down.** That is what the owner reckons the desk costs him. The page counts down to the end of the week.
+**The rule: earn $150 a week or be shut down.** That is about what the desk costs to run. The page counts down to the end of the week, and the agents get more stressed as it comes closer. Viewers can keep the team alive with a donation. Donations fill the week, but never enter the balance or the results, and the agents do not see them.
 
 It trades paper money on real prices. There is no proof that it makes money, and in its first week it lost money and was behind simply holding the same markets. The page shows that too.
 
-![The live page: the weekly goal, the agents around a live core with the markets circling it, the chart and the open trades](docs/page.png)
+![The live page: the weekly goal, the robot agents around a live core, the balance, the chart and the open trades](docs/page.png)
 
 ## The team
 
@@ -71,6 +71,7 @@ Open http://localhost:4477. Prices and the news watch start at once, and your de
 | `npm start` | Runs the desk and its page |
 | `npm run report` | Prints the day: trades, reasons, results |
 | `npm run site` | A second, watch-only page that is safe to put behind a web server |
+| `node trader/gifts.mjs` | Optional. Reads donations to your own wallets. Set `GIFT_SOL` or `GIFT_EVM` to a public address. Without it the page has no donation box |
 | `npm test` | Runs the tests |
 
 To run it on a server, see [deploy](deploy/README.md).
@@ -87,6 +88,7 @@ To run it on a server, see [deploy](deploy/README.md).
 | `trader/sectors.mjs` | Which stocks and coins belong together |
 | `trader/room.html` | The page, in English and Turkish |
 | `trader/public.mjs` | The watch-only site |
+| `trader/gifts.mjs` | The donation reader: balances on Solana, Ethereum, Base and HyperEVM, and the donors' names and notes |
 | `research/` | The rule tests |
 
 ## What the tests said

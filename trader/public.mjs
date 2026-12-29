@@ -5,9 +5,10 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { gzipSync } from "node:zlib";
 import { pathToFileURL } from "node:url";
+import { LEAST, pool } from "./gifts.mjs";
 
 const EVENTS = { open: 1, close: 1, "stop moved": 1, plan: 1, "plan dropped": 1, "plan cancelled": 1, alert: 1, limit: 1, week: 1 };
-const SLOW = ["chat", "chart", "news", "events", "trades", "lessons", "calendar", "undated", "research", "curve", "followed", "team"]; // big and rarely new
+const SLOW = ["chat", "chart", "news", "events", "trades", "lessons", "calendar", "undated", "research", "curve", "followed", "team", "gifts"]; // big and rarely new
 const pick = (o, keys) => Object.fromEntries(keys.filter((k) => k in o).map((k) => [k, o[k]]));
 const technical = (s) => / did not answer: /.test(s); // may quote an error of the server
 /** What the world may see: only fields the page draws, and no error texts. */
@@ -20,6 +21,8 @@ export function open(s) {
     events: s.events.filter((e) => Object.hasOwn(EVENTS, e.type)),
   };
 }
+/** The donation box: the addresses, what this week got and the last five. Null hides it. */
+export const box = (g, goal) => (g?.to && goal ? { to: g.to, ...pool(g.gifts, goal), last: g.gifts.filter((x) => x.usd >= LEAST).slice(-12).reverse().map((x) => pick(x, ["t", "usd", "amount", "coin", "chain", "name", "note"])) } : null);
 /** The whole state, and a small one for a page that already holds the slow parts with the same mark. */
 export function copies(state) {
   const slow = pick(state, SLOW), v = createHash("sha1").update(JSON.stringify(slow)).digest("hex").slice(0, 12);
@@ -46,11 +49,13 @@ function save() { const { visits } = people.read(Date.now()); if (!FILE || visit
 const BOT = process.env.BOT_URL ?? "http://127.0.0.1:4477", PORT = Number(process.env.WEB_PORT ?? 4480), FRAMES = ["1h", "4h", "1d"];
 const pack = (body, type) => { const raw = Buffer.from(body); return { raw, zip: gzipSync(raw), type }; }, json = (x) => pack(JSON.stringify(x), "application/json; charset=utf-8");
 const ask = async (path) => { const r = await fetch(BOT + path, { signal: AbortSignal.timeout(10e3) }); if (!r.ok) throw new Error(`${path} ${r.status}`); return r.json(); };
+const GIFTS = process.env.GIFTS_URL ?? "http://127.0.0.1:4482"; let given = null; // the donation reader, a process of its own; without it there is no box
 let now = null, words = json({}), said = -1, coins = new Set();
 const charts = new Map();
 async function pull() {
   try {
-    const s = open(await ask("/api/state?lang=tr")), c = copies({ ...s, visitors: people.read(Date.now()) }); coins = new Set(s.heat.map((h) => h.coin));
+    given = await fetch(GIFTS, { signal: AbortSignal.timeout(2000) }).then((r) => r.json()).catch(() => given);
+    const s = open(await ask("/api/state?lang=tr")), c = copies({ ...s, gifts: box(given, s.goal), visitors: people.read(Date.now()) }); coins = new Set(s.heat.map((h) => h.coin));
     if (said !== s.translated) { words = json(Object.fromEntries(Object.entries(await ask("/api/tr")).filter(([k]) => !technical(k)))); said = s.translated; }
     now = { v: c.v, full: json(c.full), small: json(c.small) };
   } catch (e) { console.error(new Date().toISOString(), "bot:", e.message); }
@@ -69,13 +74,21 @@ export function site(html) {
     "content-security-policy": `default-src 'none'; script-src 'self' 'sha256-${script}'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
     "x-content-type-options": "nosniff", "x-frame-options": "DENY", "referrer-policy": "no-referrer", "permissions-policy": "camera=(), microphone=(), geolocation=()", "cross-origin-opener-policy": "same-origin", "strict-transport-security": "max-age=31536000",
   };
-  const at = (f) => readFileSync(new URL(f, import.meta.url)), still = { "/": pack(html, "text/html; charset=utf-8"), "/tr.mjs": pack(at("./tr.mjs"), "text/javascript; charset=utf-8"), "/icon.svg": pack(at("./icon.svg"), "image/svg+xml"), "/card.png": pack(at("./card.png"), "image/png"), "/robots.txt": pack("User-agent: *\nAllow: /\nDisallow: /api/\n", "text/plain") };
+  const at = (f) => readFileSync(new URL(f, import.meta.url)), still = { "/": pack(html, "text/html; charset=utf-8"), "/tr.mjs": pack(at("./tr.mjs"), "text/javascript; charset=utf-8"), "/icon.svg": pack(at("./icon.svg"), "image/svg+xml"), "/card.png": pack(at("./card.png"), "image/png"), "/crew.webp": pack(at("./crew.webp"), "image/webp"), "/robots.txt": pack("User-agent: *\nAllow: /\nDisallow: /api/\n", "text/plain") };
+  const pens = limit(8, 10 * 6e4), crowd = limit(40, 6e4); // signing asks the chains, so it is rare per address and in total
   const calm = limit(400, 6e4); // an open page asks about 20 times a minute
   return async (q, r) => {
     try {
       const from = q.headers["cf-connecting-ip"] ?? "";
       const send = (p, code = 200, cache = "no-store") => { const zip = /\bgzip\b/.test(q.headers["accept-encoding"] ?? ""), b = zip ? p.zip : p.raw; r.writeHead(code, { ...safe, "content-type": p.type, "content-length": b.length, "cache-control": cache, vary: "accept-encoding", ...(zip ? { "content-encoding": "gzip" } : {}) }).end(q.method === "HEAD" ? undefined : b); };
       const no = (code) => send(pack("", "text/plain"), code);
+      if (q.method === "POST" && q.url === "/api/sign") { // the only thing a visitor can write: a name and a note on a donation the chain confirms
+        if (q.headers["content-type"] !== "application/json" || !given?.to) return no(400);
+        if (!pens(from, Date.now()) || !crowd("all", Date.now())) return send(json({ say: "slow" }));
+        let b = ""; for await (const c of q) if ((b += c).length > 1000) return no(400);
+        const { tx, name, note } = JSON.parse(b), a = await fetch(`${GIFTS}/sign`, { method: "POST", body: JSON.stringify({ tx, name, note }), signal: AbortSignal.timeout(30e3) }).then((x) => x.json()).catch(() => ({ say: "later" }));
+        return send(json({ say: a.say }));
+      }
       if (q.method !== "GET" && q.method !== "HEAD") return no(405);
       if (!calm(from, Date.now())) return no(429);
       if (q.url.length > 200 || !URL.canParse(q.url, "http://x")) return no(400);

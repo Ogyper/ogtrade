@@ -50,10 +50,11 @@ h1 { font-size:24px; letter-spacing:-.04em }
 #motion::after { content:""; width:14px; height:12px; border:3px solid var(--line); border-right-width:15px; background:var(--soft); border-radius:3px }
 #motion[aria-checked=true]::after { border:3px solid var(--amber); border-left-width:15px; background:var(--page) }
 #summary,#desk,#teamDesk,.columns { display:grid; border-bottom:var(--rule) }
-#summary { grid-template-columns:1.04fr 1fr var(--side) }
+#summary { grid-template-columns:.9fr 1.14fr var(--side) }
 #goal,#balance { padding:clamp(22px,2vw,38px) var(--edge) }
 #headline { font-size:clamp(27px,2.35vw,46px); line-height:1.08; letter-spacing:-.04em }
-.metrics { display:grid; grid-template-columns:28% 30% 1fr; color:var(--soft); font-weight:600; margin:clamp(20px,1.7vw,34px) 0 0 }
+.metrics #remaining { font-size:clamp(16px,1.42vw,27px); line-height:1.35 }
+.metrics { display:grid; grid-template-columns:auto auto auto; justify-content:space-between; white-space:nowrap; color:var(--soft); font-weight:600; margin:clamp(20px,1.7vw,34px) 0 0 }
 .metrics>div+div { padding-left:var(--edge); border-left:var(--rule) }
 .metrics b,#total { display:block; font-size:clamp(20px,1.72vw,34px); margin-top:4px; letter-spacing:-.025em; white-space:nowrap }
 #missing,#made[class=""] { color:var(--ink) }
@@ -74,13 +75,29 @@ h1 { font-size:24px; letter-spacing:-.04em }
 #marker { top:-5px; height:19px; background:currentColor; width:4px; transform:translateX(-50%) }
 #pace { top:-9px; height:23px; border-left:2px dashed var(--amber); color:var(--amber) }
 #pace span { top:-19px }
+#aid { position:absolute; height:100%; background:var(--research) }
+#gauge+#keep { margin-top:44px }
+#keep { display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; font-weight:600; font-size:14px } #keep[hidden] { display:none } #keep span { color:var(--research) }
+#give,#gift .copy { background:var(--amber); color:var(--page); font-weight:700; padding:9px 16px; border-radius:3px } #give:hover,#gift .copy:hover { background:color-mix(in srgb,var(--amber) 84%,#fff) }
+#gift { width:min(620px,calc(100% - 24px)); max-height:calc(100dvh - 24px); margin:auto; padding:24px; border:1px solid var(--line); border-radius:4px; background:var(--panel); color:var(--ink); overflow:auto }
+#gift::backdrop { background:rgb(6 9 11/.74) } #giftClose { position:absolute; top:6px; right:8px; width:44px; height:44px; font-size:26px; color:var(--soft) }
+#gift .ask { display:flex; align-items:center; gap:18px } #giftFace { width:104px; flex:none } #gift h2 { font-size:26px } #giftGap { margin:6px 0 0; font-size:17px; color:var(--soft) } #giftGap b { color:var(--amber); font-family:var(--num) }
+#giftTo { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:12px; margin-top:18px } #giftTo>div { background:var(--face); padding:16px; text-align:center }
+#giftTo svg { width:148px; background:#fff; border-radius:3px; margin:12px auto; display:block } #giftTo code { display:block; font:500 13px/1.5 var(--num); overflow-wrap:anywhere; min-height:3em; user-select:all } #giftTo p { margin:3px 0 0; font-size:14px; color:var(--soft) } #gift .copy { margin-top:10px; width:100% }
+#sign { margin-top:18px; border:1px dashed var(--line); padding:16px } #sign h3 { margin:0 } #sign form { display:grid; grid-template-columns:1fr 1.7fr; gap:10px; margin-top:12px } #sign label { font-size:13px; font-weight:600; color:var(--soft) } #sign label:first-child { grid-column:1/-1 }
+#sign input { display:block; width:100%; margin-top:4px; padding:10px; font:500 16px var(--num); color:var(--ink); background:var(--page); border:1px solid var(--line); border-radius:3px } #sign input:focus { outline:2px solid var(--amber); outline-offset:-1px }
+#proof { grid-column:1/-1; background:var(--page); padding:11px 12px; font:500 15px var(--num); overflow:hidden; white-space:nowrap; text-overflow:ellipsis } #sign .copy { grid-column:1/-1; margin:0 } #sign .copy:disabled { opacity:.5 } #answer { min-height:1.4em; margin:10px 0 0; font-size:14px; color:var(--down) } #answer.up { color:var(--up) }
+#tape { display:flex; align-items:center; margin:6px 6px 0; background:var(--face); height:40px; overflow:hidden; font:500 15px var(--num) } #tape[hidden] { display:none } #tape>b { background:var(--research); color:var(--page); height:100%; padding:0 14px; display:flex; align-items:center; z-index:1; flex:none }
+#tape>div { overflow:hidden; flex:1 } #tape p { display:flex; width:max-content; margin:0; animation:tape var(--long) linear infinite } #tape:hover p { animation-play-state:paused } .still #tape p { animation:none } @keyframes tape { to { transform:translateX(-50%) } }
+.giver { padding:0 26px; white-space:nowrap } #giftLast .giver { padding:0; white-space:normal; overflow-wrap:anywhere } .giver::before,#proof::before { content:"▲"; color:var(--research); font-size:.72em; margin-right:8px } .giver b,#proof b { color:var(--ink) } .giver i,#proof i { font-style:normal; color:var(--research); margin:0 9px } .giver q,#proof q { color:var(--soft); quotes:"“" "”" }
+#gift .terms { margin:16px 0 0; font-size:14px; line-height:1.5; color:var(--ink) } #giftLast:not(:empty) { margin-top:14px; font-size:14px; color:var(--soft) } #giftLast div { display:flex; flex-wrap:wrap; justify-content:space-between; gap:2px 14px; border-top:var(--rule); padding:8px 0 } #giftLast b { color:var(--research); font-family:var(--num) }
 #weeks { display:flex; flex-wrap:wrap; gap:8px 20px; font-size:13px }
 #weeks:not(:empty) { padding-top:18px }
 #balance { border-left:var(--rule); padding-left:var(--pad); display:flex; flex-direction:column; justify-content:space-between; gap:16px }
 #balance h2 { font:600 15px "Segoe UI",system-ui,sans-serif; color:var(--soft) }
 #total { font-size:clamp(36px,3.3vw,64px) }
-#mini { flex:1; margin-left:6%; align-self:end }
-#mini svg { height:clamp(40px,4vw,72px); width:100% }
+#mini { position:relative; flex:1; min-height:76px }
+#mini svg { position:absolute; inset:0; width:100%; height:100%; cursor:crosshair }
 #changes { display:grid; gap:10px; border-top:var(--rule); padding-top:16px }
 .fact { display:flex; justify-content:space-between; align-items:center; gap:8px; color:var(--soft) }
 .fact b { font-size:18px; white-space:nowrap }
@@ -227,25 +244,14 @@ footer { font-size:13px; padding:20px var(--pad) 32px }
 #table .wire.busy { stroke-opacity: 1; stroke-width: 2.5; animation-duration: .7s; }
 @keyframes flow { to { stroke-dashoffset: -20; } }
 @keyframes beat { from { transform: scale(1); opacity: .8; } to { transform: scale(3.6); opacity: 0; } }
-#table .bot > g { animation: bob 4.6s ease-in-out infinite; animation-delay: var(--d); }
-#table .shell { fill: var(--panel); stroke: var(--who); stroke-width: 2; transition: fill .4s; }
-#table .face { fill: var(--page); } #table .lit { fill: var(--who); } #table .edge { fill: none; stroke: var(--who); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-#table .shade { fill: var(--page); opacity: .55; transform-box: fill-box; transform-origin: center; animation: shade 4.6s ease-in-out infinite; animation-delay: var(--d); }
-#table .eyes { transition: transform .35s ease-out; } #table .eye { fill: var(--who); transform-box: fill-box; transform-origin: center; animation: blink 5.2s infinite; animation-delay: var(--d); }
-#table .mouth rect { fill: var(--who); transform-box: fill-box; transform-origin: center; transform: scaleY(.25); }
-#table .orbit { fill: none; stroke: var(--who); stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: 34 54; opacity: 0; transition: opacity .4s; transform-box: fill-box; transform-origin: center; }
-#table .busy .orbit { opacity: 1; animation: spin 2.2s linear infinite; } #table .busy .shell, #table .talk .shell { fill: color-mix(in oklab, var(--who) 24%, var(--panel)); }
-#table .busy > g { animation-duration: 1.3s; } #table .busy .eyes { animation: scan 1.5s ease-in-out infinite; }
-#table .talk .mouth rect { animation: speak .42s ease-in-out infinite alternate; } #table .talk .mouth rect:nth-child(2) { animation-delay: -.2s; } #table .talk .mouth rect:nth-child(3) { animation-delay: -.33s; }
-#table .bubble { fill: var(--who); animation: rise 2.8s ease-in infinite; } #table .wave { animation: wave 2.4s ease-out infinite; } #table .wave + .wave { animation-delay: .35s; }
 #table .hot { fill: none; stroke: var(--head); stroke-width: 3; stroke-linecap: round; } #table .ring { fill: none; stroke: var(--line); stroke-width: 3; }
-@keyframes blink { 0%, 84%, 90%, 100% { transform: none; } 87% { transform: scaleY(.1); } }
-@keyframes bob { 50% { transform: translateY(-5px); } } @keyframes shade { 50% { transform: scaleX(.8); opacity: .35; } }
-@keyframes blink { 0%, 93%, 100% { transform: none; } 96% { transform: scaleY(.1); } }
-@keyframes scan { 0%, 100% { transform: translateX(-5px); } 50% { transform: translateX(5px); } } @keyframes spin { to { transform: rotate(360deg); } }
-@keyframes speak { from { transform: scaleY(.25); } to { transform: scaleY(1); } }
-@keyframes rise { 0% { transform: translateY(0); opacity: 0; } 25% { opacity: 1; } 100% { transform: translateY(-15px); opacity: 0; } } @keyframes wave { 0%, 100% { opacity: .15; } 40% { opacity: 1; } }
-#table .bot { cursor:pointer; outline:0 } #table .hit { fill:transparent } #table .bot:hover .shell,#table .bot:focus-visible .shell { stroke-width:3.5; fill:color-mix(in oklab,var(--who) 24%,var(--panel)) }
+#table .bot { cursor:pointer; outline:0 } #table .hit { fill:transparent } #table .bot:focus-visible .hit { stroke:var(--who); stroke-width:7 } #table .bot:hover+text { fill:var(--who) }
+.lid { fill:color-mix(in srgb,var(--who) 58%,#000); stroke:#0B0E11; stroke-width:4 } .iris { fill:color-mix(in srgb,var(--who) 50%,#2A1A10) } .brow { fill:color-mix(in srgb,var(--who) 82%,#000); stroke:#0B0E11; stroke-width:3.5; stroke-linejoin:round }
+.lips { stroke:#0B0E11; stroke-width:6; stroke-linecap:round; stroke-linejoin:round } .teeth { fill:none; stroke:#0B0E11; stroke-width:3 } .sweat { fill:#8CCBF2; stroke:#2C6C98; stroke-width:2 }
+.glass { fill:none; stroke:#E5AE3C; stroke-width:8 } .chain { fill:none; stroke:#E5AE3C; stroke-width:5; stroke-dasharray:7 3 }
+#stress { display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:12px; position:relative; padding:0 var(--pad) 9px; font-weight:600; font-size:14px } #stress[hidden] { display:none }
+#stress span { color:var(--soft) } #stress b { color:var(--tone); font-family:var(--num); min-width:88px; text-align:right }
+#stress i { height:8px; background:linear-gradient(var(--tone),var(--tone)) 0/var(--full) 100% no-repeat var(--line); transition:background-size .8s }
 #table text.who { fill:var(--ink); font:600 15px var(--num) }
 .still #table * { animation:none }
 .ping { transform-box:fill-box; transform-origin:center; animation:beat 1.7s ease-out infinite } .still .ping { display:none }
@@ -254,9 +260,8 @@ footer { font-size:13px; padding:20px var(--pad) 32px }
 #sky { position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:2 }
 #table .disc { fill:var(--face); opacity:.82 } #table [data-seat=head]+text { paint-order:stroke; stroke:var(--face); stroke-width:5px }
 .struck { animation:struck 1.1s ease-out } @keyframes struck { from { box-shadow:inset 0 0 0 2px var(--amber) } }
-.still .struck { animation:none } .deal { font:700 11px var(--num) } .rider .bot>g { animation:bob 3s ease-in-out infinite }
-.rider .shell { fill:var(--panel); stroke:var(--amber); stroke-width:3 } .rider .face { fill:var(--page) } .rider .lit,.rider .eye,.rider .mouth rect { fill:var(--amber) } .rider .hit,.rider .orbit,.rider .shade { display:none }
-#table { display:block; width:100%; flex:1; min-height:0; max-height:350px; padding:4px 10px 0 }
+.still .struck { animation:none } .deal { font:700 11px var(--num) }
+#table { display:block; width:100%; flex:1; min-height:clamp(200px,17vw,340px); max-height:380px; padding:6px 10px 4px }
 #say { display:block; text-align:left; padding:8px var(--pad); height:58px; border-top:var(--rule); line-height:1.4 }
 #say span { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden }
 #say b { color:var(--who); margin-right:6px } .from span:first-child { color:var(--who) }
@@ -270,6 +275,8 @@ main section { background:var(--face) } :where(#balance,#chart,#marketList,#flow
 #map button:hover,#map button[aria-pressed=true] { outline:2px solid var(--amber); outline-offset:-2px; color:var(--ink); z-index:1 }
 #map small { display:block; font-weight:500 } .still #map button { transition:none } #map[hidden],#heat[hidden] { display:none!important }
 nav,.unfold { display:none }
+/* The last list of a column takes the room that is left, so the three end together. */
+@media (min-width:1051px) { .columns>div,.columns>div>section:last-child { display:flex; flex-direction:column } .columns>div>section:last-child { flex:1 } .columns>div>section:last-child>.fold { flex:1 0 480px; height:0; max-height:none } }
 @media (min-width:1051px) and (max-width:1280px) {
   :root { --pad:12px; --edge:20px; --side:29% }
   #desk { grid-template-columns:29% 1fr var(--side) }
@@ -285,7 +292,7 @@ nav,.unfold { display:none }
   .levels b { font-size:14px }
 }
 @media (max-width:1050px) {
-  #table { max-height:none; padding:10px 8px 0 }
+  #table { min-height:0; max-height:none; padding:10px 8px 6px }
   #map { height:360px }
   :root { --pad:16px; --edge:16px }
   body { padding-bottom:calc(58px + env(safe-area-inset-bottom)) }
@@ -320,8 +327,7 @@ nav,.unfold { display:none }
   #gauge { margin-top:36px; font-size:12px; height:7px }
   #balance,#goal[hidden]~#balance { display:block; padding:14px var(--pad); border-left:0 }
   #balance .row>div:first-child { display:flex; align-items:center; gap:10px }
-  #mini { max-width:140px; margin-left:auto }
-  #mini svg { height:32px }
+  #mini { height:76px; margin:10px 0 4px }
   #total { font-size:29px; margin:0 }
   #changes,#goal[hidden]~#balance #changes { display:grid; gap:6px; grid-template-columns:1fr 1fr 1.4fr; padding:10px 0 0; border:0 }
   .fact { font-size:12px }
@@ -419,21 +425,25 @@ nav,.unfold { display:none }
         <div>Time left<b id="remaining" class="amber" role="timer"></b></div>
       </div>
       <div id="gauge" role="img">
-        <div id="ticks"></div><div id="fill"></div><i id="marker"></i>
+        <div id="ticks"></div><div id="fill"></div><div id="aid"></div><i id="marker"></i>
         <i id="pace"><span></span></i>
       </div>
+      <div id="keep" hidden><button id="give">Keep them alive</button><span></span></div>
       <div id="weeks"></div>
     </section>
     <section id="crew" aria-label="AI team">
       <canvas id="core" aria-hidden="true"></canvas>
       <svg id="table" role="group" aria-label="AI team"></svg>
+      <div id="stress" hidden><span>Team stress</span><i role="meter" aria-label="Team stress" aria-valuemin="0" aria-valuemax="100"></i><b></b></div>
       <button id="say"><span></span></button>
     </section>
     <section id="balance">
-      <div class="row"><div><h2>Balance</h2><b id="total"></b></div><div id="mini"></div></div>
+      <div class="row"><div><h2>Balance</h2><b id="total"></b></div></div>
+      <div id="mini" role="group" tabindex="0" aria-label="Balance history"><div class="tip"></div></div>
       <div id="changes"></div>
     </section>
   </div>
+  <div id="tape" hidden><b>Lifeline</b><div><p></p></div></div>
   <div id="desk">
     <section id="marketList" data-v="markets">
       <div class="bar"><h2>Markets</h2><span class="count" id="marketCount"></span><div class="tabs push" id="groups" role="group" aria-label="Market group"></div></div>
@@ -472,7 +482,8 @@ nav,.unfold { display:none }
     <div>
       <section data-v="trades"><div class="bar"><h2>Decisions and trades</h2><div class="tabs push" id="kinds" role="group" aria-label="Show"></div></div><div id="log" role="region" class="fold" tabindex="0" aria-label="Decisions and trades, newest first"></div></section>
       <section data-v="trades"><h2>Closed trades</h2><div id="closedList"></div></section>
-      <section data-v="trades"><h2>Results per setup</h2><div id="setups"></div></section>
+      <section data-v="news"><h2>News watch</h2><div id="watch" class="fold"></div></section>
+      <section data-v="news"><h2>Next four weeks</h2><div id="calendar" class="fold"></div></section>
     </div>
     <div>
       <section data-v="trades">
@@ -482,18 +493,15 @@ nav,.unfold { display:none }
       </section>
       <section data-v="team"><h2>How far each plan got</h2><div id="paths" class="fold"></div></section>
       <section data-v="team"><h2>Is the Skeptic right?</h2><div id="skeptic" class="fold"></div></section>
+      <section data-v="news"><h2>What the team has learned</h2><div id="lessons" class="fold"></div></section>
     </div>
     <div>
       <section data-v="markets"><div class="bar"><h2>Market heat</h2><div class="tabs push" id="spans" role="group" aria-label="Period"></div><button id="asTable" class="soft">Table</button></div><div id="map" role="group" aria-label="Market heat"></div><div id="heat" hidden></div></section>
       <section data-v="markets"><h2>The wider market</h2><div id="strip"></div></section>
       <section data-v="team"><h2>Next meetings</h2><div id="meetings"></div></section>
+      <section data-v="trades"><h2>Results per setup</h2><div id="setups"></div></section>
+      <section data-v="news"><h2>Research lab</h2><div id="lab" class="fold"></div></section>
     </div>
-  </div>
-  <div class="columns">
-    <div><section data-v="news"><h2>News watch</h2><div id="watch" class="fold"></div></section>
-      <section data-v="news"><h2>Next four weeks</h2><div id="calendar" class="fold"></div></section></div>
-    <div><section data-v="news"><h2>What the team has learned</h2><div id="lessons" class="fold"></div></section></div>
-    <div><section data-v="news"><h2>Research lab</h2><div id="lab" class="fold"></div></section></div>
   </div>
 </main>
 <footer class="soft">Everything here is a test with paper money at real prices. No real order is ever sent. Nothing on this page is advice to buy or sell.</footer>
@@ -505,6 +513,16 @@ nav,.unfold { display:none }
   <a href="#news"><span>Headlines</span></a>
 </nav>
 <canvas id="sky" aria-hidden="true"></canvas>
+<dialog id="gift" aria-labelledby="giftTitle">
+  <button id="giftClose" aria-label="Close">×</button>
+  <div class="ask"><svg id="giftFace" viewBox="-190 -205 380 455" aria-hidden="true"></svg><div><h2 id="giftTitle">Keep them alive</h2><p id="giftGap"></p></div></div>
+  <div id="giftTo"></div>
+  <p class="terms">Donations pay the running costs.</p>
+  <div id="sign"><h3>Sent $1 or more? Sign it.</h3>
+    <form><label>Transaction link or hash<input name="tx" required maxlength="200" autocomplete="off" spellcheck="false"></label><label>Name<input name="name" maxlength="24" autocomplete="off"></label><label>Note to the team<input name="note" maxlength="90" autocomplete="off"></label><div id="proof" aria-hidden="true"></div><button class="copy">Put it on the tape</button></form>
+    <p id="answer" role="status"></p></div>
+  <div id="giftLast"></div>
+</dialog>
 <div id="toast" role="status"></div>
 <script>
 const $ = (id) => document.getElementById(id), NS = "http://www.w3.org/2000/svg";
@@ -578,6 +596,9 @@ function tick() {
   $("pace").style.left = at+"%";
   $("pace").className = at>82 ? "last" : at<18 ? "first" : "";
   $("pace").firstChild.textContent = tt`Pace ${cash(pace)}`;
+  const load = Math.round(stress() * 100), bar = $("stress"); bar.hidden = false;
+  bar.style.setProperty("--full", load + "%"); bar.style.setProperty("--tone", `var(--${load < 35 ? "up" : load < 65 ? "amber" : "down"})`);
+  bar.children[1].setAttribute("aria-valuenow", load); bar.lastElementChild.textContent = `${load}% ${T(load < 25 ? "Calm" : load < 50 ? "Uneasy" : load < 75 ? "Tense" : "Panic")}`;
   $("gauge").setAttribute("aria-label",tt`Made ${usd(g.made)}. Pace ${cash(pace)}. Goal ${dollars(g.need)}.`);
 }
 let scale;
@@ -591,7 +612,8 @@ function goal() {
   $("headline").replaceChildren(before,el("span","amber",dollars(need)),after);
   $("made").className = tone(made);
   live($("made"),"made",made,usd);
-  live($("missing"),"missing",Math.max(0,need-made),cash);
+  const aid = S.gifts?.week ?? 0, saved = new Set(S.gifts?.saved);
+  live($("missing"),"missing",Math.max(0,need-made-aid),cash);
   // Leave room on either end for losses and overperformance. All markers share one scale.
   const step = need/3, low = Math.min(-step, Math.floor(made/step)*step), high = Math.max(need, Math.ceil(made/step)*step);
   scale = v => (v-low)/(high-low)*100;
@@ -613,8 +635,50 @@ function goal() {
   $("ticks").replaceChildren(...ticks);
   $("marker").style.left = mark+"%"; $("marker").className = tone(made);
   Object.assign($("fill").style,{left:Math.min(mark,zero)+"%",width:Math.abs(mark-zero)+"%",background:made<0?"var(--down)":"var(--up)"});
-  $("weeks").replaceChildren(...(weeks??[]).map(w=>el("span","soft",tt`${date(w.from)} – ${date(w.until)} `,el("b",w.met?"up":"down",usd(w.made)," ",w.met?"Met":"Missed"))));
+  const reach = Math.min(100,scale(made+aid));
+  Object.assign($("aid").style,{left:mark+"%",width:Math.max(0,reach-mark)+"%"});
+  $("keep").hidden = !S.gifts; $("keep").lastElementChild.textContent = aid >= .01 ? tt`Viewers gave ${cash(aid)}` : ""; giftBox();
+  $("weeks").replaceChildren(...(weeks??[]).map(w=>el("span","soft",tt`${date(w.from)} – ${date(w.until)} `,el("b",w.met||saved.has(w.until)?"up":"down",usd(w.made)," ",w.met?"Met":saved.has(w.until)?"Saved by viewers":"Missed"))));
 }
+/** The donation box. It only exists while the site has an address to show, and a donation is never part of the balance. */
+function giftBox() {
+  const g = S.gifts, box = $("gift"); if (!g || !box.open) return;
+  const gap = Math.max(0, S.goal.need - S.goal.made - g.week), text = gap ? tt`${cash(gap)} still missing this week` : T("This week is safe. More goes to the next one.");
+  const [a, b] = gap ? text.split(cash(gap)) : [text, ""]; $("giftGap").replaceChildren(a, ...(gap ? [el("b", "", cash(gap)), b] : []));
+  $("giftLast").replaceChildren(...g.last.slice(0, 5).map(x => { const d = el("div"); d.append(giver(x), el("span", "", `${x.amount} ${x.coin}, ${x.chain}`)); return d; }));
+}
+/** One donation as it runs over the tape. What people wrote goes in as plain text and is never translated. */
+function giver(g, tag = "span") {
+  const e = document.createElement(tag), add = (t, s) => { const x = document.createElement(t); x.textContent = s; e.append(x); }; e.className = "giver";
+  add("b", g.name || T("Anonymous")); add("i", g.usd === undefined ? "" : cash(g.usd)); if (g.note) add("q", g.note); return e;
+}
+function tape() {
+  const list = S.gifts?.last ?? [], key = JSON.stringify([list, T("Anonymous")]), box = $("tape"); box.hidden = !list.length; if (!list.length || prev.tape === key) return; prev.tape = key;
+  const line = box.querySelector("p"), times = Math.ceil(12 / list.length); line.replaceChildren(...Array.from({ length: times * 2 }, () => list.map(g => giver(g))).flat()); // twice the same, so the end meets the start
+  line.style.setProperty("--long", Math.max(30, line.scrollWidth / 2 / 55) + "s");
+}
+const SAY = { ok: "You are on the tape. Fable reads it out in a moment.", words: "Plain words only: no links, addresses or handles.", empty: "Write a name or a note.", tx: "This transaction did not pay one of the addresses above.", used: "This transaction is signed already.", later: "The donation is not counted yet. Try again in two minutes.", small: "Signing starts at $1. Your donation still counts.", slow: "Too many tries. Wait ten minutes." };
+{
+  const form = $("sign").querySelector("form"), draw = () => { const e = giver({ name: form.elements.name.value.trim(), note: form.elements.note.value.trim() }); $("proof").replaceChildren(...e.childNodes); };
+  form.oninput = draw; $("sign").draw = draw;
+  form.onsubmit = async e => {
+    e.preventDefault(); const go = form.querySelector("button"), { tx, name, note } = Object.fromEntries(new FormData(form)); go.disabled = true; let say = "later";
+    try { say = (await (await fetch("/api/sign", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ tx: tx.trim(), name, note }) })).json()).say; } catch {}
+    go.disabled = false; $("answer").className = say === "ok" ? "up" : ""; $("answer").textContent = T(SAY[say] ?? SAY.later); if (say === "ok") { form.reset(); draw(); }
+  };
+}
+function openGift() {
+  const g = S.gifts; if (!g) return;
+  const card = (name, what, { address, qr }) => {
+    const code = svg("svg", { viewBox: "-3 -3 35 35", role: "img", "aria-label": T("QR code of the address") }), copy = el("button", "copy", "Copy address"); code.append(svg("path", { d: qr, fill: "#000" }));
+    copy.onclick = async () => { try { await navigator.clipboard.writeText(address); copy.textContent = T("Copied"); setTimeout(() => (copy.textContent = T("Copy address")), 1800); } catch { getSelection().selectAllChildren(copy.previousElementSibling); } };
+    const id = el("code"); id.textContent = address; return el("div", "", el("h3", "", name), el("p", "", what), code, id, copy);
+  };
+  $("giftTo").replaceChildren(...(g.to.sol ? [card("Solana", "Only SOL or USDC", g.to.sol)] : []), ...(g.to.evm ? [card("EVM", "ETH on Ethereum or Base, HYPE on HyperEVM, USDC on all three", g.to.evm)] : []));
+  const face = $("giftFace"); face.style.setProperty("--who", "var(--head)"); face.replaceChildren(puppet("head").g);
+  $("answer").textContent = ""; $("sign").draw(); $("gift").showModal(); giftBox();
+}
+$("give").onclick = openGift; $("giftClose").onclick = () => $("gift").close(); $("gift").onclick = e => { if (e.target === $("gift")) $("gift").close(); };
 function header() {
   const ok = S.status==="running" && S.now-S.lastTick<6e4;
   $("status").textContent = T(S.halted ? "Stopped at the 20% loss limit" : S.dayLocked ? "Daily loss limit reached, no new trades" : ok ? "Live prices" : S.status==="running" ? "Prices are not updating" : S.status);
@@ -626,14 +690,22 @@ function header() {
   live($("total"),"balance",S.equity,cash);
   const fact = (label,value) => el("div","fact",label,el("b",tone(value),usd(value)));
   $("changes").replaceChildren(fact("Today (UTC)",S.equity-S.dayStart),fact("Since start",S.equity-S.start),fact("Against just holding",S.equity-S.hold));
-  $("mini").replaceChildren(spark([...S.curve.slice(-96).map(p=>p[1]),S.equity],"amber",160));
-  goal(); tick(); size();
+  mini();
+  goal(); tape(); tick(); size();
 }
 function size() {
   $("desk").style.setProperty("--height",Math.round(innerHeight-$("desk").getBoundingClientRect().top-scrollY)+"px");
   $("marketList").style.setProperty("--scroll",$("quotes").offsetWidth-$("quotes").clientWidth+"px");
 }
 
+/** The balance since the start, over a dashed line for the money it began with. */
+function mini() {
+  const box = $("mini"), W = box.clientWidth, H = box.clientHeight; if (!W || !H) return;
+  const d = [...S.curve, [S.now, S.equity]], v = d.map(p => p[1]).concat(S.start), lo = Math.min(...v), span = Math.max(...v) - lo || 1, x = i => i / (d.length - 1 || 1) * W, y = p => H - 4 - (p - lo) / span * (H - 8), line = d.map((p, i) => `${x(i)},${y(p[1])}`).join("L");
+  x.invert = X => Math.round(X / W * (d.length - 1)); box.querySelector("svg")?.remove(); const s = svg("svg", { viewBox: `0 0 ${W} ${H}`, "aria-hidden": true }); box.append(s);
+  s.append(svg("line", { x1: 0, x2: W, y1: y(S.start), y2: y(S.start), stroke: "var(--soft)", "stroke-dasharray": "2 5" }), svg("path", { d: `M${line}V${H}H0Z`, fill: "var(--amber)", "fill-opacity": .1 }), svg("path", { d: `M${line}`, fill: "none", stroke: "var(--amber)", "stroke-width": 2, "stroke-linejoin": "round" }));
+  hover(box, W, d.length, x, i => `${cash(d[i][1])}\n${usd(d[i][1] - S.start)}\n${date(d[i][0])}, ${clock(d[i][0])}`, { y: i => y(d[i][1]) });
+}
 function spark(values,color,width=60) {
   const s = svg("svg",{viewBox:`0 0 ${width} 30`,preserveAspectRatio:"none","aria-hidden":true});
   const lo = Math.min(...values), span = Math.max(...values)-lo;
@@ -705,43 +777,130 @@ const nameOf = (k) => T(k === "code" ? "Code" : S.team[k]?.name ?? k), WORK = { 
 const stages = ["news","chart","head","skeptic","code"];
 const station = k => ({flash:"news",fast:"head",why:"head",referee:"skeptic"})[k] ?? k;
 let replayTimer, replaying;
-const WIDE = { news:[104,54], chart:[50,150], watch:[104,240], head:[310,156], skeptic:[516,54], coach:[570,150], research:[516,240] };
-const TALL = { news:[48,54], chart:[48,186], watch:[48,318], head:[230,200], skeptic:[412,54], coach:[412,186], research:[412,318] };
+const WIDE = { news:[56,58], watch:[56,200], chart:[166,129], head:[360,136], coach:[554,129], skeptic:[664,58], research:[664,200] };
+const TALL = { news:[50,60], chart:[50,206], watch:[50,352], head:[230,196], skeptic:[410,60], coach:[410,206], research:[410,352] };
 const seats = () => (narrow.matches ? TALL : WIDE);
-/** What sets each robot apart: a headset, candles, a radar, a star, a raised brow, a cap, a bubbling flask. */
-const GEAR = {
-  news: [["path", "edge", { d: "M-27-7C-27-36 27-36 27-7M29 8Q28 18 11 18" }], ["rect", "lit", { x: -32, y: -8, width: 7, height: 16, rx: 3 }], ["rect", "lit", { x: 25, y: -8, width: 7, height: 16, rx: 3 }], ["circle", "lit", { cx: 9, cy: 18, r: 3 }]],
-  chart: [["path", "edge", { d: "M-12-38v18M0-34v14M12-43v22" }], ["rect", "lit", { x: -15.5, y: -34, width: 7, height: 9, rx: 1 }], ["rect", "lit", { x: -3.5, y: -31, width: 7, height: 6, rx: 1 }], ["rect", "lit", { x: 8.5, y: -39, width: 7, height: 12, rx: 1 }]],
-  watch: [["path", "edge", { d: "M0-20v-7" }], ["circle", "lit", { cx: 0, cy: -29, r: 3 }], ["path", "edge wave", { d: "M-7-34a9 9 0 0 1 14 0" }], ["path", "edge wave", { d: "M-12-39a16 16 0 0 1 24 0" }]],
-  head: [["path", "lit", { d: "M0-43l3.6 7.4 8.2 1.1-6 5.6 1.5 8.1-7.3-3.9-7.3 3.9 1.5-8.1-6-5.6 8.2-1.1z" }]],
-  skeptic: [["path", "edge", { d: "M-15-9h10M4-10l11-5" }], ["circle", "edge", { cx: 9, cy: 0, r: 9 }], ["path", "edge", { d: "M18 2q4 10-1 17" }]],
-  coach: [["path", "lit", { d: "M-26-13C-25-36 25-36 26-13Z" }], ["path", "edge", { d: "M20-14h20", "stroke-width": 5 }]],
-  research: [["path", "edge", { d: "M-4-41v8l-8 12h24l-8-12v-8M-7-41h14" }], ["path", "lit", { d: "M-8-27h16l4 6h-24z" }], ["circle", "bubble", { cx: -2, cy: -30, r: 1.8 }], ["circle", "bubble", { cx: 2, cy: -31, r: 1.4, style: "animation-delay:1.3s" }]],
+/* The robots are puppets: head and body are two pictures from crew.webp, the face on top is drawn live, so it can blink,
+   look, read, talk and worry. Numbers are in picture pixels, measured from the middle of the face; the neck is at 0,100.
+   eye: distance from the middle, height, width, height of one eye. nerve: how fast stress shows. lid: how open it looks at rest. */
+const RIG = {
+  head: { at: 0, eye: [44, -12, 31, 25], mouth: [0, 68], nerve: .9, lid: 0 },
+  news: { at: 1, eye: [41, -7, 30, 24], mouth: [-5, 68], nerve: 1.15, lid: .08 },
+  chart: { at: 2, eye: [64, -9, 28, 21], mouth: [0, 75], nerve: 1, lid: .05 },
+  watch: { at: 3, eye: [40, -10, 30, 24], mouth: [2, 68], nerve: 1.05, lid: -.12 },
+  skeptic: { at: 4, eye: [49, -9, 30, 24], mouth: [1, 68], nerve: .95, lid: -.04 },
+  coach: { at: 5, eye: [43, -6, 31, 24], mouth: [0, 70], nerve: .85, lid: .06 },
+  research: { at: 6, eye: [41, -9, 30, 24], mouth: [0, 68], nerve: 1.1, lid: .02 },
 };
-function robot(k, i) {
-  const [x, y] = seats()[k], big = k === "head", g = svg("g", { "data-seat": k, class: "bot", role: "button", tabindex: 0, style: `--who:var(--${k});--d:${-i * 0.9}s`, transform: `translate(${x} ${y}) scale(${big ? 1.12 : 1})` }), f = svg("g");
-  f.append(svg("path", { class: "shell", d: "M-21 37Q-21 23-8 23H8Q21 23 21 37Z" }), svg("circle", { class: "lit", cx: 0, cy: 30, r: 2.4 }), svg("rect", { class: "shell", x: -26, y: -21, width: 52, height: 42, rx: { skeptic: 8, chart: 9, watch: 21, head: 17 }[k] ?? 14 }), svg("rect", { class: "face", x: -20, y: -14, width: 40, height: 28, rx: k === "watch" ? 14 : 8 }));
-  const eyes = svg("g", { class: "eyes" });
-  eyes.append(...(k === "watch" ? [svg("circle", { class: "eye", cx: 0, cy: 0, r: 8 }), svg("circle", { class: "face", cx: 2, cy: -2, r: 2.8 })] : [-9, 9].map((cx) => svg("rect", { class: "eye", x: cx - 3.5, y: -7, width: 7, height: 11, rx: 3.5 }))));
-  const mouth = svg("g", { class: "mouth" }); if (k !== "watch") mouth.append(...[-5, 0, 5].map((cx) => svg("rect", { x: cx - 1.5, y: 5.5, width: 3, height: 7, rx: 1.5 })));
-  f.append(eyes, mouth, ...GEAR[k].map(([tag, cls, a]) => svg(tag, { class: cls, ...a })));
-  g.append(svg("rect", { class: "hit", x: -42, y: -46, width: 84, height: 108 }), svg("ellipse", { class: "shade", cx: 0, cy: 41, rx: 20, ry: 3.5 }), svg("circle", { class: "orbit", cx: 0, cy: 0, r: big ? 48 : 42 }), f);
-  return g;
+const sizeOf = k => k === "head" ? .36 : .26, DROP = "M0-11C6-3 8 1 8 6a8 8 0 0 1-16 0C-8 1-6-3 0-11Z";
+let puppets = [], made = 0;
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), put = (e, o) => { for (const k in o) e.setAttribute(k, o[k]); };
+function piece(col, top, h, a) {
+  const e = svg("svg", { viewBox: `${col * 352} ${top} 352 ${h}`, ...a }); e.append(svg("image", { href: "/crew.webp", width: 2464, height: 576 })); return e;
+}
+function puppet(k, whole = true) {
+  const R = RIG[k], [ex, ey, rx, ry] = R.eye, id = `eye${++made}`, g = svg("g"), body = svg("g"), head = svg("g"), face = svg("g"), p = { k, R, g, body, head, face, gx: 0, gy: 0, now: {}, breath: made * 1.7, blink: 1 + Math.random() * 3, next: 3 + Math.random() * 9, act: null, joy: 0, seed: made * 2.1 };
+  if (whole) { body.append(piece(R.at, 352, 178, { x: -197, y: 45, width: 394, height: 199 })); g.append(body); }
+  if (whole && k === "research") body.append(...(p.bubbles = [0, 1, 2].map(i => svg("circle", { cx: -93 + i * 6, r: 5 - i, fill: "#D9A8FF" }))));
+  const clip = svg("clipPath", { id }); clip.append(svg("ellipse", { rx, ry }));
+  p.eyes = [-1, 1].map(side => {
+    const place = svg("g", { transform: `translate(${side * ex} ${ey})` }), eye = svg("g", { "clip-path": `url(#${id})` }), ball = svg("g"), lid = svg("path", { class: "lid", d: "M-60-90H60V0H-60Z" }), low = svg("path", { class: "lid", d: "M-60 90H60V0H-60Z" });
+    ball.append(svg("circle", { r: 13, class: "iris" }), svg("circle", { r: 7.5, fill: "#0B0E11" }), svg("circle", { cx: 4, cy: -5, r: 3.4, fill: "#fff" }));
+    eye.append(svg("ellipse", { rx, ry, fill: "#F4F1E8" }), ball, lid, low);
+    const brow = svg("path", { class: "brow", d: "M-31-5Q0-13 31-6L30 6Q0-1-30 7Z" }); place.append(eye, brow); face.append(place);
+    return { side, ball, lid, low, brow };
+  });
+  p.mouth = svg("path", { class: "lips" }); p.teeth = svg("path", { class: "teeth", d: "M-24-12V12M-12-13V13M0-14V14M12-13V13M24-12V12M-34 0H34" });
+  const m = svg("g", { transform: `translate(${R.mouth})` }); m.append(p.mouth, p.teeth); face.append(m);
+  head.append(piece(R.at, 0, 352, { x: -176, y: -215, width: 352, height: 352 }), clip, face);
+  if (k === "skeptic") { p.chain = svg("path", { class: "chain" }); face.append(svg("circle", { class: "glass", cx: ex, cy: ey, r: 39 })); head.append(p.chain); }
+  if (k === "chart") {
+    const lens = svg("clipPath", { id: id + "l" }), shine = svg("g", { "clip-path": `url(#${id}l)` }); lens.append(svg("path", { d: "M-110-29H-20V36H-104ZM20-29H110L104 36H20Z" }));
+    shine.append(p.glint = svg("path", { d: "M-22-60H18L-10 60H-50Z", fill: "#fff" })); head.append(shine);
+  }
+  p.sweat = [0, 1, 2, 3, 4].map(() => svg("path", { class: "sweat", d: DROP })); head.append(...p.sweat); g.append(head);
+  puppets.push(p); pose(p, 0, {}); return p;
+}
+/** How close the shutdown feels, 0 to 1: the money still missing, weighed by the time already gone. */
+function stress() {
+  const g = S.goal; if (!g) return 0;
+  return clamp((g.need - g.made - (S.gifts?.week ?? 0)) / g.need) * (.15 + .85 * clamp((now() - g.from) / (g.until - g.from)));
+}
+/** One frame of one robot. dt 0 is a still picture: the right mood, no movement. */
+function pose(p, dt, { talk, busy }) {
+  const { k, R } = p, [, , rx, ry] = R.eye, to = (n, v, speed) => p.now[n] = dt && n in p.now ? p.now[n] + (v - p.now[n]) * Math.min(1, dt * speed) : v;
+  const s = to("s", clamp(stress() * R.nerve), 1.2), mix = (a, b, c) => s < .5 ? a + (b - a) * s * 2 : b + (c - b) * (s * 2 - 1), c = (p.clock = (p.clock ?? p.seed * 9) + dt), wave = (f, o = 0) => dt ? Math.sin(c * f + p.seed + o) : 0;
+  p.breath += dt * Math.PI * 2 * mix(.22, .36, .85) * (busy ? 1.3 : 1); p.joy *= 1 - Math.min(1, dt * .35);
+  const air = dt ? Math.sin(p.breath) : 0, late = dt ? Math.sin(p.breath - .7) : 0;
+  // now and then a gesture of its own
+  if (dt && !p.act && !talk && !busy && (p.next -= dt) < 0) { p.act = 0.001; p.next = 5 + Math.random() * 9; }
+  if (p.act) { p.act += dt / 2.4; if (p.act >= 1 || talk) p.act = null; }
+  const u = p.act ?? 0, e = Math.sin(Math.PI * u), swing = Math.sin(Math.PI * 2 * u), is = n => u && k === n ? 1 : 0;
+  let gx = p.gx, gy = p.gy;
+  if (busy) { const line = (c * .55 + p.seed) % 1; gx = line < .82 ? -.8 + line * 1.95 : .8 - (line - .82) * 8.9; gy = .45; } // reads line after line
+  else if (is("watch")) { gx = swing; gy = 0; } else if (is("news")) gx = -.9 * e; else if (is("research")) { gx = -e; gy = .8 * e; }
+  if (dt && s > .7 && !busy) gx += wave(9) * .35 * (s - .7) * 3;
+  gx = to("gx", gx, busy ? 14 : 9); gy = to("gy", gy, 9);
+  const nod = talk ? wave(6.5) * 5 + wave(3.1) * 3 : is("coach") * Math.abs(Math.sin(Math.PI * 3 * u)) * 12, shake = dt && s > .72 ? (s - .72) * 16 : 0;
+  const tilt = to("tilt", gx * 3 + wave(.55) * 2.2 + (talk ? wave(2.3) * 3 : 0) + is("news") * e * 10 + is("watch") * swing * 5 - is("skeptic") * e * 8 - is("head") * e * 5 - is("research") * e * 8 + (k === "skeptic" ? -2 : 0), 7);
+  const lean = to("lean", busy ? 1 : 0, 3), jolt = () => (Math.random() - .5) * shake;
+  put(p.body, { transform: `translate(0 244) scale(${1 + air * .012} ${1 + air * mix(.035, .045, .06)}) translate(0 -244)` });
+  put(p.head, { transform: `translate(${gx * 5 + jolt()} ${-late * mix(7, 8, 11) + nod + lean * 9 - is("head") * e * 9 + mix(0, 4, 10) + jolt()}) rotate(${tilt.toFixed(2)} 0 100) scale(${1 + lean * .04})` });
+  put(p.face, { transform: `translate(${gx * 5} ${gy * 4})` }); // the face slides a little further than the head, which reads as a turn
+  // eyes
+  if (dt && (p.blink -= dt) < -.17) p.blink = Math.random() < .18 ? .08 : mix(2, 1.4, .5) + Math.random() * mix(4, 3, 1.2);
+  const shut = p.blink < 0 ? Math.sin(Math.PI * clamp(-p.blink / .17)) : 0, joy = clamp(p.joy), grief = clamp(-p.joy);
+  const open = to("open", clamp(mix(.7, .86, 1.12) + R.lid * (1 - s) + (talk ? .1 : 0) - (busy ? .14 : 0) - is("chart") * e * .2 + grief * .2, .3, 1.15), 7), squint = to("squint", (busy ? .2 : 0) + joy * .3 + is("skeptic") * e * .12, 7);
+  const angle = to("angle", mix(9, -11, -20) - joy * 8 - grief * 10 + (busy ? 5 : 0), 5), size = to("size", mix(1, .92, .66), 4);
+  for (const { side, ball, lid, low, brow } of p.eyes) {
+    const lift = (side > 0 && k === "skeptic" ? 5 + e * 13 : 0) + (side > 0 && k === "head" ? 3 + e * 8 : 0);
+    put(ball, { transform: `translate(${gx * rx * .5} ${gy * ry * .42 + 3}) scale(${size})` });
+    put(lid, { transform: `translate(0 ${-ry * 1.05 + 2.1 * ry * (1 - open * (1 - shut)) - lift * .5 * (1 - shut)}) rotate(${side * -angle * .6})` });
+    put(low, { transform: `translate(0 ${ry * 1.05 - ry * (squint + shut * .25)})` });
+    put(brow, { transform: `translate(0 ${-ry - 9 + mix(0, -1, -7) - lift + shut * 4 - (talk ? Math.abs(wave(2.7)) * 4 : 0)}) rotate(${side * -angle}) scale(${side} 1)` });
+  }
+  // mouth
+  const voice = to("voice", talk && dt ? clamp(Math.abs(wave(11) * wave(6.3, 1)) * 1.25 + .1) : 0, 20), grit = talk ? 0 : clamp((s - .6) * 4) * (1 - joy), curve = to("curve", mix(9, -8, -4) + joy * 9 - grief * 12 + is("head") * e * 4, 5);
+  const w = 30 + grit * 6 - voice * 6, side = k === "head" || k === "skeptic" ? (1 - s) * 3 : 0;
+  const h = 14 * grit, v = 17 * voice;
+  put(p.mouth, grit > .35 ? { d: `M${-w} ${-h * .75}Q0 ${-h * 1.15} ${w} ${-h * .75}L${w * .93} ${h * .75}Q0 ${h * 1.05} ${-w * .93} ${h * .75}Z`, fill: "#F4F1E8" }
+    : v > 2 ? { d: `M${-w} ${-curve * .4}Q0 ${curve - v} ${w} ${-curve * .4 - side}Q0 ${curve + v * 1.7} ${-w} ${-curve * .4}Z`, fill: "#1A0F12" }
+    : { d: `M${-w} ${-curve * .5}Q0 ${curve} ${w} ${-curve * .5 - side}`, fill: "none" });
+  put(p.teeth, { opacity: grit > .35 ? 1 : 0, transform: `scale(${w / 36} ${h / 16})` });
+  // sweat: one drop runs down from the middle of the scale, more fly off near the end
+  p.sweat.forEach((d, i) => {
+    const run = dt ? (c * (i ? 1.1 : .36) + i * .27) % 1 : .45, on = i ? clamp((s - .66) * 5) : clamp((s - .36) * 6), dir = i % 2 ? -1 : 1;
+    put(d, { opacity: (on * Math.min(1, Math.sin(Math.PI * run) * 2)).toFixed(2), transform: i ? `translate(${dir * (125 + run * 48)} ${-95 - (i > 2 ? 42 : 0) - run * 26}) rotate(${dir * 48}) scale(1.35)` : `translate(${rx + R.eye[0] + 14} ${-62 + run * 78}) scale(1.25)` });
+  });
+  if (p.chain) put(p.chain, { d: `M${R.eye[0] + 39} ${R.eye[1] + 8}Q${118 + wave(1.6) * 8 - tilt} 60 ${104 + wave(1.6) * 11 - tilt * 2} 128` });
+  if (p.glint) put(p.glint, { transform: `translate(${-150 + u * 330} 0)`, opacity: u ? .5 : 0 });
+  p.bubbles?.forEach((b, i) => { const run = dt ? (c * (busy ? .9 : .4) + i / 3) % 1 : .3; put(b, { cy: 196 - run * 74, opacity: Math.sin(Math.PI * run) * .9 }); });
+}
+function perform(dt) {
+  puppets = puppets.filter(p => p.g.isConnected); const busy = new Set(Object.keys(S.busy).map(station)); if (S.watch?.now) busy.add("watch");
+  const speaker = $("table").querySelector(".talk")?.dataset.seat;
+  for (const p of puppets) pose(p, dt, { talk: speaker === p.k, busy: busy.has(p.k) && speaker !== p.k });
+}
+/** Everyone feels a closed trade for a few seconds: 1 glad, -1 hurt. */
+const feel = v => { for (const p of puppets) p.joy = v; };
+function robot(k) {
+  const g = svg("g", { "data-seat": k, class: "bot", role: "button", tabindex: 0, style: `--who:var(--${k})`, transform: `translate(${seats()[k]}) scale(${sizeOf(k)})` });
+  g.append(svg("rect", { class: "hit", x: -176, y: -192, width: 352, height: 436, rx: 24 }), puppet(k).g); return g;
 }
 const seat = k => $("table").querySelector(`[data-seat="${k}"]`);
 /** Built once per screen shape, then only classes change, so nobody jumps while moving. */
 function crew() {
-  const t = $("table"), at = seats(), [hx, hy] = at.head, R = at === TALL ? 126 : 134, round = 2 * Math.PI * R;
+  const t = $("table"), at = seats(), [hx, hy] = at.head, R = at === TALL ? 118 : 116, round = 2 * Math.PI * R;
   if (prev.seats !== at) {
-    prev.seats = at; t.replaceChildren(); t.setAttribute("viewBox", at === TALL ? "0 0 460 392" : "0 0 620 312");
-    for (const k in at) if (k !== "head") t.append(svg("line", { "data-wire": k, class: "wire", style: `--who:var(--${k})`, x1: at[k][0] + Math.sign(hx - at[k][0]) * 30, y1: at[k][1], x2: hx + (at[k][0] - hx) * R / Math.hypot(at[k][0] - hx, at[k][1] - hy), y2: hy + (at[k][1] - hy) * R / Math.hypot(at[k][0] - hx, at[k][1] - hy) }));
-    t.append(svg("circle", { class: "ring", cx: hx, cy: hy, r: R }), svg("circle", { class: "hot", cx: hx, cy: hy, r: R, transform: `rotate(-90 ${hx} ${hy})` }), svg("circle", { class: "disc", cx: hx, cy: hy + 8, r: 58 }));
-    Object.keys(at).forEach((k, i) => {
-      const b = robot(k, i), name = k === "watch" ? T("News watch") : nameOf(k), [x, y] = at[k];
+    prev.seats = at; t.replaceChildren(); t.setAttribute("viewBox", at === TALL ? "0 0 460 438" : "0 0 720 286");
+    for (const k in at) if (k !== "head") t.append(svg("line", { "data-wire": k, class: "wire", style: `--who:var(--${k})`, x1: at[k][0] + Math.sign(hx - at[k][0]) * 40, y1: at[k][1], x2: hx + (at[k][0] - hx) * R / Math.hypot(at[k][0] - hx, at[k][1] - hy), y2: hy + (at[k][1] - hy) * R / Math.hypot(at[k][0] - hx, at[k][1] - hy) }));
+    t.append(svg("circle", { class: "ring", cx: hx, cy: hy, r: R }), svg("circle", { class: "hot", cx: hx, cy: hy, r: R, transform: `rotate(-90 ${hx} ${hy})` }), svg("circle", { class: "disc", cx: hx, cy: hy + 8, r: 70 }));
+    Object.keys(at).forEach(k => {
+      const b = robot(k), name = k === "watch" ? T("News watch") : nameOf(k), [x, y] = at[k];
       b.setAttribute("aria-label", tt`View the last message from ${name}`);
       b.onclick = () => { const m = S.chat.findLast(m => m.t <= lastMsg && station(m.from) === k); if (m) say(m); else poke(k); };
       b.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); b.onclick(); } };
-      t.append(b, svg("text", { class: "who", x, y: y + (k === "head" ? 72 : 60), "text-anchor": "middle" }, name));
+      t.append(b, svg("text", { class: "who", x, y: y + 244 * sizeOf(k) + 15, "text-anchor": "middle" }, name));
     });
   }
   const last = S.chat.findLast(m => m.from === "head")?.t ?? S.started, next = S.meetings[0]?.t ?? S.now;
@@ -770,20 +929,19 @@ function openMessage(m) {
 $("say").onclick = () => prev.said && openMessage(prev.said);
 function poke(k, how = "hop") {
   if (still) return;
-  seat(k).lastElementChild.animate(how === "hop" ? [{ transform: "none" }, { transform: "translateY(-16px)" }, { transform: "none" }, { transform: "translateY(-6px)" }, { transform: "none" }] : [-4, 4, -4, 4, 0].map(x => ({ transform: `translateX(${x}px)` })), { duration: 700, easing: "ease-out" });
+  seat(k).lastElementChild.animate(how === "hop" ? [{ transform: "none" }, { transform: "translateY(-52px)" }, { transform: "none" }, { transform: "translateY(-18px)" }, { transform: "none" }] : [-14, 14, -14, 14, 0].map(x => ({ transform: `translateX(${x}px)` })), { duration: 700, easing: "ease-out" });
 }
 function pulse(k) {
   const at = seats(); if (still || !at[k]) return;
   for (const to of k === "head" ? Object.keys(at).filter(x => x !== "head" && x !== "watch") : ["head"]) {
     const d = svg("circle", { r: 6, fill: `var(--${k})` }), go = ([x, y]) => ({ transform: `translate(${x}px,${y}px)` });
-    $("table").append(d); d.animate([go(at[k]), go(at[to])], { duration: 1200, easing: "ease-in-out" }).onfinish = () => { d.remove(); poke(to); };
+    $("table").insertBefore(d, $("table").querySelector(".bot")); d.animate([go(at[k]), go(at[to])], { duration: 1200, easing: "ease-in-out" }).onfinish = () => { d.remove(); poke(to); };
   }
 }
 /** Eyes follow the pointer. Without one the robots look around, and at whoever speaks. */
 function look(k, x, y) {
-  const e = seat(k)?.querySelector(".eyes"); if (!e || still) return;
-  const [a, b] = seats()[k], dx = x - a, dy = y - b, d = Math.hypot(dx, dy) || 1, r = Math.min(1, d / 40);
-  e.style.transform = `translate(${dx / d * 5 * r}px,${dy / d * 3 * r}px)`;
+  const p = puppets.find(p => p.k === k); if (!p || still) return;
+  const [a, b] = seats()[k], dx = x - a, dy = y - b, d = Math.hypot(dx, dy) || 1, r = Math.min(1, d / 60); p.gx = dx / d * r; p.gy = dy / d * r;
 }
 
 /* The core: strands of light turn around Fable and every market circles it. Dot colour is the move of the last hour,
@@ -812,8 +970,8 @@ function core(dt) {
   const list = S.heat, mine = new Set(S.positions.map(p => p.coin)), loud = new Set([...list].sort((a, b) => Math.abs(b.change[0]) - Math.abs(a.change[0])).slice(0, 3).map(m => m.coin));
   chips = []; g.textAlign = "center"; g.textBaseline = "middle";
   list.forEach((m, i) => {
-    const ring = i % 2 ? 1 : -1, a = orbit * (ring > 0 ? 1 : -1.25) + i / list.length * Math.PI * 2, px0 = Math.cos(a) * k * (tall ? ring > 0 ? 126 : 92 : 158), py0 = Math.sin(a) * k * (tall ? ring > 0 ? 126 : 152 : 46), tilt = tall ? 0 : ring * .5, x = X + px0 * Math.cos(tilt) - py0 * Math.sin(tilt), y = Y + px0 * Math.sin(tilt) + py0 * Math.cos(tilt), near = (Math.sin(a) + 1) / 2;
-    if (Math.hypot(x - X, y - Y) < 54 * k) return;
+    const ring = i % 2 ? 1 : -1, a = orbit * (ring > 0 ? 1 : -1.25) + i / list.length * Math.PI * 2, px0 = Math.cos(a) * k * (ring > 0 ? 120 : 103), py0 = Math.sin(a) * k * (ring > 0 ? 120 : 103), tilt = tall ? 0 : ring * .5, x = X + px0 * Math.cos(tilt) - py0 * Math.sin(tilt), y = Y + px0 * Math.sin(tilt) + py0 * Math.cos(tilt), near = (Math.sin(a) + 1) / 2;
+    if (Math.hypot(x - X, y - Y) < 66 * k) return;
     const label = mine.has(m.coin) || loud.has(m.coin) || pointedAt === m.coin, tone = ink((m.change[0] ?? 0) < 0 ? "down" : "up"); chips.push({ coin: m.coin, x, y });
     g.globalAlpha = label ? 1 : .5 + near * .5; g.fillStyle = tone; g.strokeStyle = tone;
     if (!label) { g.beginPath(); g.arc(x, y, (2.6 + near * 1.6) * Math.max(.8, k), 0, 7); g.fill(); return; }
@@ -852,7 +1010,7 @@ function loop(t) {
   requestAnimationFrame(loop); if (!S || document.hidden || t - before < 30) return;
   const dt = Math.min(.1, (t - before) / 1000); before = t; sky(t);
   const b = $("crew").getBoundingClientRect(); if (still ? frame++ % 30 : b.bottom < 0 || b.top > innerHeight) return;
-  core(still ? 0 : dt);
+  core(still ? 0 : dt); perform(still ? 0 : dt);
 }
 requestAnimationFrame(loop);
 /** After each price check one ray goes to the market that moved most since the last one, or to an open trade. */
@@ -913,8 +1071,14 @@ $("replay").onclick = () => {
 };
 /** A card for every real trade the moment it happens. */
 function toasts() {
+  const given = S.gifts?.last ?? [], id = g => `${g.t} ${g.name ?? ""} ${g.note ?? ""}`, news = prev.gifts ? given.filter(g => !prev.gifts.has(id(g))) : []; if (S.gifts) prev.gifts = new Set(given.map(id));
+  for (const g of news) {
+    for (const k in seats()) poke(k); feel(1); ray("head", $("goal"), "research", 4);
+    if (g.name || g.note) { say({ from: "head", t: S.now, text: `${tt`${g.name || T("Anonymous")} gave ${cash(g.usd)}`}. ${g.note ? `“${g.note}”` : ""}` }); continue; } // Fable reads it out
+    const d = el("div", "", el("b", "", tt`A viewer gave ${cash(g.usd)}`), el("p", "soft", "The team lives longer.")); $("toast").append(d); slide(d); setTimeout(() => d.remove(), 12e3);
+  }
   const t = S.events[0]?.t ?? 0, fresh = prev.event === undefined ? [] : S.events.filter((e) => e.t > prev.event && ["open", "close"].includes(e.type)); prev.event = t;
-  for (const e of fresh) { if (e.type === "open") { poke("head"); pulse("head"); setTimeout(() => ray("head", $("positions"), "blue", 4), 900); } else { for (const k in seats()) poke(k, e.net > 0 ? "hop" : "shake"); ray("head", $("balance"), e.net > 0 ? "up" : "down", 4); }
+  for (const e of fresh) { if (e.type === "open") { poke("head"); pulse("head"); setTimeout(() => ray("head", $("positions"), "blue", 4), 900); } else { for (const k in seats()) poke(k, e.net > 0 ? "hop" : "shake"); feel(e.net > 0 ? 1 : -1); ray("head", $("balance"), e.net > 0 ? "up" : "down", 4); }
     const d = el("div", "", el("b", "", tt`${e.type === "open" ? "Opened" : "Closed"} ${side(e.side).toLowerCase()} ${long(e.coin)}, ${POT[e.pot]} `), e.type === "close" ? el("b", `num ${tone(e.net)}`, usd(e.net)) : null, el("p", "soft", e.type === "open" ? tt`At ${px(e.price)}. Stop ${px(e.stop)}, target ${px(e.target)}.` : tt`At ${px(e.price)}. Reason: ${e.why}.`)); $("toast").append(d); slide(d); setTimeout(() => d.remove(), 12e3); }
 }
 function details(m) {
@@ -1131,26 +1295,30 @@ function under() {
   curve();
 }
 
-function hover(box,W,n,x,text) {
+/** `at.y` puts a dot on the line. `at.level` gives the pointer a level line of its own, down to that height. */
+function hover(box,W,n,x,text,at={}) {
   const tip=box.querySelector(".tip"), s=box.querySelector("svg");
   const line=svg("line",{y1:0,y2:"100%",stroke:"var(--soft)","stroke-dasharray":"3 3",visibility:"hidden"});
-  s.append(line);
-  const hide=()=>{ tip.style.display="none"; line.setAttribute("visibility","hidden"); delete box.point; };
-  function show(i) {
-    i=Math.max(0,Math.min(n-1,i)); box.point=i;
+  const level=svg("line",{x1:0,x2:W,stroke:"var(--soft)","stroke-dasharray":"3 3",visibility:"hidden"}), dot=svg("circle",{r:4,fill:"var(--amber)",stroke:"var(--face)","stroke-width":2,visibility:"hidden"});
+  s.append(line,level,dot);
+  const hide=()=>{ tip.style.display="none"; for(const e of [line,level,dot]) e.setAttribute("visibility","hidden"); delete box.point; delete box.height; };
+  function show(i,Y) {
+    i=Math.max(0,Math.min(n-1,i)); box.point=i; box.height=Y=Y<at.level?Y:undefined;
     const X=x(i);
     line.setAttribute("x1",X); line.setAttribute("x2",X); line.setAttribute("visibility","visible");
-    tip.textContent=text(i); tip.style.display="block";
+    if(at.y) { dot.setAttribute("cx",X); dot.setAttribute("cy",at.y(i)); dot.setAttribute("visibility","visible"); }
+    level.setAttribute("visibility",Y===undefined?"hidden":"visible"); if(Y!==undefined) { level.setAttribute("y1",Y); level.setAttribute("y2",Y); }
+    tip.textContent=text(i,Y); tip.style.display="block";
     tip.style.left=Math.max(0,Math.min(W-tip.offsetWidth,X>W/2?X-tip.offsetWidth-10:X+10))+"px";
     tip.style.top="8px";
   }
-  box.onpointermove=e=>show(x.invert(e.clientX-box.getBoundingClientRect().left));
+  box.onpointermove=box.onpointerdown=e=>{ const r=box.getBoundingClientRect(); show(x.invert(e.clientX-r.left),e.clientY-r.top); };
   box.onpointerleave=box.onblur=hide;
   box.onkeydown=e=>{
     if(e.key==="Escape") hide();
     if(["ArrowLeft","ArrowRight"].includes(e.key)) { e.preventDefault(); show((box.point??n)+(e.key==="ArrowLeft"?-1:1)); }
   };
-  if (box.point!=null) show(box.point);
+  if (box.point!=null) show(box.point,box.height);
 }
 function curve() {
   const box = $("curve"); if (!box.clientWidth) return; // not on this page
@@ -1211,6 +1379,9 @@ async function chart() {
   }
   draw(); folds();
 }
+// Coins in circulation (CoinGecko, 2026-12-29) and shares outstanding (each company's latest filing at the SEC). They move little, so the market cap is shown in three digits.
+const SUPPLY={BTC:20.124e6,ETH:122.35e6,HYPE:234.94e6,UNI:605.3e6,VVV:49.87e6,"xyz:TSLA":3.9528e9,"xyz:NVDA":24e9,"xyz:META":2.5562e9,"xyz:AAPL":14.532e9,"xyz:SPCX":13.581e9,"xyz:ANT":13.22e9};
+const worth=p=>{ const v=p*SUPPLY[coin]; if(!(v>0)) return ""; const [d,u]=v>=1e12?[1e12,"T"]:v>=1e9?[1e9,"B"]:[1e6,"M"]; return `MC $${(v/d).toPrecision(3)}${u}`; };
 let bands=false;
 /** Average and spread of the last 20 closes, and RSI over 14. Only drawn, the team does not use them. */
 function indicators(all) {
@@ -1237,7 +1408,7 @@ function draw() {
   }
   const b = all.slice(-Math.max(30, Math.floor((W - 70) / 8.6))), n = b.length, R = W - 66, mine = [...S.positions.map((p) => ({ ...p, open: true })), ...S.plans].filter((p) => p.coin === coin);
   let lo = Math.min(live, ...b.map((r) => r[3])), hi = Math.max(live, ...b.map((r) => r[2]));
-  $("ohlc").replaceChildren(...["O","H","L","C"].map((label,i)=>el("span","",T(label)+" ",el("b","",px(last[i+1])))));
+  $("ohlc").replaceChildren(...["O","H","L","C"].map((label,i)=>el("span","",T(label)+" ",el("b","",px(last[i+1])))),...(worth(live)?[el("span","push","MC ",el("b","",worth(live).slice(3)))]:[]));
   const lines=[];
   for (const p of mine) {
     const entry=p.open?p.entry:p.entry.type==="now"?live:p.entry.type==="above"?p.entry.lo:p.entry.type==="below"?p.entry.hi:(p.entry.lo+p.entry.hi)/2;
@@ -1298,12 +1469,12 @@ function draw() {
   }
   const tag = (Y, t) => { const e = svg("text", { x: 6, y: Y, style: "fill:var(--ink);paint-order:stroke;stroke:var(--face);stroke-width:4px" }, t); s.append(e); };
   for (const [z, label] of zones) { const Y = y(z.hi) - 4; if (Y > 14 && Y < H-30 && free(Y)) tag(Y, tt`${label}, ${z.touches} touches`); }
-  hover(box, W, n, x, (i) => tt`${date(b[i][0])}, ${clock(b[i][0])}\nOpen ${px(b[i][1])}  High ${px(b[i][2])}\nLow ${px(b[i][3])}  Close ${px(b[i][4])}`);
+  hover(box, W, n, x, (i, Y) => { const p = Y === undefined ? b[i][4] : hi - (Y - 8) / (H - 34) * (hi - lo); return [px(Number(p.toPrecision(6))), worth(p)].filter(Boolean).join("   ") + "\n" + tt`${date(b[i][0])}, ${clock(b[i][0])}\nOpen ${px(b[i][1])}  High ${px(b[i][2])}\nLow ${px(b[i][3])}  Close ${px(b[i][4])}`; }, { level: H - 20 });
   const m = S.chart?.out.markets.find((q) => q.coin === coin), pats = C.read?.patterns ?? [];
   $("reading").replaceChildren(...(m ? [el("b", "", tt`Chart agent: ${m.bias}. `), T(m.structure)+" "] : [T("The chart agent has not reported yet. ")]), ...(pats.length ? [el("b", "", "Measured: "), pats.map((x) => { const at = x.match(/^(double (?:top|bottom) near )([\d.]+)(.*)$/); return at ? T(`${at[1]}{}${at[3]}`).replace(/\{0?\}/, at[2]) : T(x); }).join("; ") + "."] : []));
   if (S.positions.some(p => p.coin === coin)) { // Fable rides the live candle while the desk holds this market
-    const g = svg("g", { class: "rider", transform: `translate(${Math.min(R - 14, x(n - 1))} ${Math.max(26, y(last[2]) - 24)}) scale(.42)` }), f = robot("head", 0);
-    for (const a of ["transform", "role", "tabindex", "data-seat", "style"]) f.removeAttribute(a); f.style.setProperty("--who", "var(--amber)"); g.append(f); s.append(g);
+    const g = svg("g", { class: "rider", transform: `translate(${Math.min(R - 14, x(n - 1))} ${Math.max(26, y(last[2]) - 26)}) scale(.15)` }), f = puppet("head", false).g;
+    g.style.setProperty("--who", "var(--amber)"); g.append(f); s.append(g);
   }
 }
 const WHO = (sessionStorage.who ??= Math.random().toString(16).slice(2, 14).padEnd(12, "0")); // lets the public site count open pages
@@ -1330,13 +1501,13 @@ async function poll() {
   }
   setTimeout(poll,5000);
 }
-addEventListener("resize",()=>{ if(S) { size(); draw(); curve(); folds(); treemap(); crew(); } });
+addEventListener("resize",()=>{ if(S) { size(); draw(); curve(); mini(); folds(); treemap(); crew(); } });
 /** One page at a time on narrow screens. The address keeps it, so the back button works. */
 const VIEWS = ["live", "trades", "markets", "team", "news"];
 function view() {
   const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "live", moved = document.body.dataset.view !== v; document.body.dataset.view = v;
   for (const a of $("nav").children) if (a.hash === `#${v}`) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
-  if (moved && narrow.matches) scrollTo(0, 0); if (S) { size(); draw(); curve(); folds(); treemap(); const c = $("chat"); c.scrollTop = c.scrollHeight; }
+  if (moved && narrow.matches) scrollTo(0, 0); if (S) { size(); draw(); curve(); mini(); folds(); treemap(); const c = $("chat"); c.scrollTop = c.scrollHeight; }
 }
 addEventListener("hashchange", view);
 /** Long lists are cut on narrow screens, with a button that shows the rest. */

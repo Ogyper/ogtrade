@@ -54,7 +54,7 @@ For each market say what the structure is, which zone matters most above and bel
 In our own backtest over 2020-2026 none of these level setups made money alone after costs (about -0.08 to -0.19 R per trade on 1 h candles). They need a second reason, such as news or a higher timeframe trend.
 "message" is what you tell Fable, the head trader, in at most 90 words. ${DATA}`,
     schema: obj({ message: text, markets: list(obj({ coin, bias: { enum: ["up", "down", "sideways"] }, structure: text, keySupport: { type: ["number", "null"] }, keyResistance: { type: ["number", "null"] }, setup: text, quality: { enum: ["none", "weak", "fair", "good"] } })) }) },
-  head: { name: "Fable", model: "claude-fable-5-2", effort: "high", web: false, minutes: 8,
+  head: { name: "Fable", model: "claude-fable-5-2", effort: "high", web: false, minutes: 15,
     job: `You are Fable, the head trader of a small paper trading desk. ${MARKETS} ${OTHERS}
 The news scout and the chart reader report to you. You weigh their reports against the raw data, then write trade plans. Code watches prices every five seconds, fills your plans when their entry is reached, and enforces stops, targets and all limits. The team meets at least three times a day: 20 minutes before the US stock market opens, in the middle of its day, and right after it closes. Every meeting starts with a fresh news scan. Between meetings a news watch reads live headlines every minute, and it calls you when something big happens; until you have met, no waiting plan can open. So plan ahead: a plan can wait for its price.
 
