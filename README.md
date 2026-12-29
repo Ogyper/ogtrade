@@ -10,7 +10,7 @@ Seven AI agents run a trading desk around the clock. They read the news, read th
 
 It trades paper money on real prices. There is no proof that it makes money, and in its first week it lost money and was behind simply holding the same markets. The page shows that too.
 
-![The live page: the weekly goal, the markets, the chart with entry, stop and target, and the open trades](docs/page.png)
+![The live page: the weekly goal, the agents around a live core with the markets circling it, the chart and the open trades](docs/page.png)
 
 ## The team
 

@@ -2,6 +2,7 @@
 /** English as the page writes it -> Turkish. "{}" is a value; in the Turkish text {0}, {1} name the same values in order. */
 export const TR = {
   // Live desk and weekly goal
+  "Table": "Tablo", "Map": "Harita",
   "Connecting": "Bağlanıyor", "Motion": "Hareket", "Make {} this week or get shut down.": "Bu hafta {0} kazan ya da kapan.",
   "Made this week": "Bu hafta", "Still needed": "Kalan tutar", "Time left": "Kalan süre", "d": "g", "h": "sa", "m": "dk", "s": "sn",
   "Pace {}": "Tempo {0}", "Made {}. Pace {}. Goal {}.": "Kazanç {0}. Tempo {1}. Hedef {2}.", "{} – {} ": "{0} – {1} ", "Met": "Başarılı", "Missed": "Başarısız",
