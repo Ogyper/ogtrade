@@ -6,14 +6,14 @@ import { createServer } from "node:http";
 import { gzipSync } from "node:zlib";
 import { pathToFileURL } from "node:url";
 
-const EVENTS = { open: 1, close: 1, "stop moved": 1, plan: 1, "plan dropped": 1, "plan cancelled": 1, alert: 1, limit: 1 };
+const EVENTS = { open: 1, close: 1, "stop moved": 1, plan: 1, "plan dropped": 1, "plan cancelled": 1, alert: 1, limit: 1, week: 1 };
 const SLOW = ["chat", "chart", "news", "events", "trades", "lessons", "calendar", "undated", "research", "curve", "followed", "team"]; // big and rarely new
 const pick = (o, keys) => Object.fromEntries(keys.filter((k) => k in o).map((k) => [k, o[k]]));
 const technical = (s) => / did not answer: /.test(s); // may quote an error of the server
 /** What the world may see: only fields the page draws, and no error texts. */
 export function open(s) {
   return {
-    ...pick(s, ["now", "lastTick", "started", "start", "px", "extras", "names", "running", "busy", "team", "equity", "hold", "dayStart", "costs", "dayLocked", "halted", "pots", "positions", "plans", "trades", "setups", "lessons", "maxRuns", "meetings", "alerts", "watch", "calendar", "undated", "research", "skeptic", "followed", "paths", "refused", "heat", "wider", "curve", "translated"]),
+    ...pick(s, ["now", "lastTick", "started", "start", "px", "extras", "names", "running", "busy", "team", "equity", "hold", "goal", "dayStart", "costs", "dayLocked", "halted", "pots", "positions", "plans", "trades", "setups", "lessons", "meetings", "alerts", "watch", "calendar", "undated", "research", "skeptic", "followed", "paths", "refused", "heat", "wider", "curve", "translated"]),
     status: s.status === "running" || s.status === "starting" ? s.status : "waiting for prices", usage: pick(s.usage, ["day", "runs"]),
     chart: s.chart && { t: s.chart.t, out: { markets: s.chart.out.markets } }, news: s.news && { t: s.news.t, out: { economy: s.news.out.economy } },
     chat: s.chat.map((m) => (technical(m.text) ? { ...m, text: `${m.text.split(" did not answer: ")[0]} did not answer.` } : m)),

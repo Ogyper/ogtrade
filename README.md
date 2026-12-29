@@ -6,11 +6,11 @@ Seven AI agents run a trading desk around the clock. They read the news, read th
 
 **Watch the live desk: [ogtrade.win](https://ogtrade.win)**
 
-It trades paper money on real prices. There is no proof that it makes money, and in its first days it was behind simply holding the same markets. The page shows that too.
+**The rule: earn $150 a week or be shut down.** That is what the owner reckons the desk costs him. The page counts down to the end of the week.
 
-![The live page: the markets circle Fable, next to the market radar](docs/page.png)
+It trades paper money on real prices. There is no proof that it makes money, and in its first week it lost money and was behind simply holding the same markets. The page shows that too.
 
-![A real meeting, replayed](docs/meeting.gif)
+![The live page: the weekly goal, the markets, the chart with entry, stop and target, and the open trades](docs/page.png)
 
 ## The team
 
@@ -20,7 +20,7 @@ It trades paper money on real prices. There is no proof that it makes money, and
 | **News** | Sonnet 5.6 | Searches the web, checks sources, says what is already in the price |
 | **Chart** | Sonnet 5.6 | Reads trend, support, resistance and patterns from measured numbers |
 | **Fable** | Fable 5.2 | Head trader. Weighs the reports and writes the plans |
-| **Skeptic** | Opus 5.6 | Tries to break every plan. Can say no |
+| **Skeptic** | Opus 5.6 | Tries to break every plan. A no halves the size |
 | **Coach** | Sonnet 5.6 | Reviews every closed trade and writes a lesson |
 | **Research** | Opus 5.6 | Once a week, proposes new rules and has them tested |
 
@@ -29,7 +29,7 @@ It trades paper money on real prices. There is no proof that it makes money, and
 1. The alarm or the clock calls a meeting. There are three fixed ones a day, around the US stock session.
 2. News and Chart report. Fable writes plans with an entry, a stop, a target and a reason.
 3. Code throws out every plan that breaks a risk limit.
-4. The Skeptic judges what is left.
+4. The Skeptic judges what is left. A plan it rejects goes live at half size. It used to have a veto, but of the finished plans 2 of the 12 it accepted won, and 2 of the 11 it rejected.
 5. Code waits for the price and opens the trade. It also watches the stop, every five seconds.
 6. When the trade closes, the Coach reviews it. Fable and the Skeptic read the lessons before the next plan.
 
@@ -45,7 +45,7 @@ An agent can only propose. It cannot open a trade, move money or change a limit.
 | Day | $300 | 8%, strong plan 10% | 4x, closed after 24 hours |
 | High leverage | $200 | a stake of 10%, strong plan 15% | 20 to 40x, closed after 48 hours |
 
-The target must be at least twice the risk after costs, or 1.5 times for long-term trades. Down 5% in a day stops new trades for that day. Down 20% from the peak closes everything.
+The target must be at least 1.5 times the risk after costs. An entry may wait at most a quarter of a normal day's move from the price, or half a day for long-term trades. Trades halve in size at 10% below the peak. Down 5% in a day stops new trades for that day. Down 20% from the peak closes everything.
 
 ## Install
 
@@ -64,7 +64,7 @@ npm start
 
 Open http://localhost:4477. Prices and the news watch start at once, and your desk begins with its own $1,000 and an empty record. The team holds its first meeting right away, then meets at the fixed times and when big news breaks.
 
-**It uses your Claude plan.** Up to 10 meetings a day, several agents in each, plus the news watch all day long. Stop it with Ctrl+C. The record is kept in `data/`.
+**It uses your Claude plan.** Three fixed meetings on a trading day and more when news breaks or Fable asks for one, at most one an hour and with no daily limit. Several agents work in each, and the news watch runs all day long. A busy day used about $76 of tokens at list price. Stop it with Ctrl+C. The record is kept in `data/`.
 
 | Command | What it does |
 |---|---|

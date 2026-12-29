@@ -32,6 +32,34 @@ export function headlines(source, body) {
     : body.split(/<item[\s>]/).slice(1).map((m) => [plain(/<pubDate>([\s\S]*?)<\/pubDate>/.exec(m)?.[1]), /<title>([\s\S]*?)<\/title>/.exec(m)?.[1]]);
   return rows.map(([t, title]) => ({ t: Date.parse(t), title: plain(title) })).filter((r) => r.t > 0 && r.title.length > 1);
 }
+/** One message of the live stream as a headline, or null. Its clock is not trusted when it is in the future. */
+export function streamed(body, now) {
+  let j; try { j = JSON.parse(body); } catch { return null; }
+  const title = plain(typeof j?.title === "string" ? j.title : ""), t = Math.min(Number(j?.time) || now, now);
+  return title.length > 1 && now - t < 90 * 6e4 ? { t, title, source: "Tree News" } : null;
+}
+/** Words that let a headline skip the two-minute wait. They only save time: the news watch still judges it. */
+export const HOT = /\b(trump|white house|pentagon|military|strikes?|struck|attack\w*|missiles?|invasion|invades?|war|ceasefire|nuclear|sanctions?|tariffs?|fed|fomc|powell|rate (cut|hike)|emergency|cpi|payrolls|hack\w*|exploit\w*|halt\w*|bankrupt\w*|default|assassinat\w*|earthquake)\b/i;
+const STREAM = "wss://news.treeofalpha.com/ws"; // its makers say this stream is open to every user; paying users get more sources and no delay
+/** Keeps the live stream open. New headlines go to `take`; `last` tells the page that the stream answers. */
+export function openStream(seen, last, take) {
+  let ws, wait = 5e3, heard = Date.now();
+  const l = (last["Tree News"] ??= { tried: 0, ok: 0 });
+  const join = () => {
+    const mine = (ws = new WebSocket(STREAM)); heard = l.tried = Date.now();
+    let over = false; const again = () => { if (over) return; over = true; setTimeout(join, wait); wait = Math.min(wait * 2, 5 * 6e4); };
+    mine.onopen = () => { l.ok = heard = Date.now(); wait = 5e3; };
+    mine.onmessage = (m) => {
+      const now = (l.ok = heard = Date.now()), h = streamed(m.data, now), k = h && sameKey(h.title);
+      if (!k || seen.has(k)) return;
+      seen.set(k, now); take(h);
+    };
+    mine.onerror = () => { try { mine.close(); } catch { /* already closed */ } again(); }; mine.onclose = again;
+    mine.renew = () => { try { mine.close(); } catch { /* already closed */ } again(); };
+  };
+  join();
+  setInterval(() => { if (ws.readyState === 1 && Date.now() - heard < 30 * 6e4) { l.ok = Date.now(); ws.send("ping"); } /* a silent line was cut after some minutes */ else if (ws.readyState === 1) ws.renew(); }, 6e4).unref(); // half an hour of silence: the line may be dead
+}
 /** The same headline from two feeds counts once. */
 export const sameKey = (title) => title.toLowerCase().replace(/^financialjuice: /, "").replace(/ - [^-]{2,40}$/, "").replace(/[^\p{L}\p{N}]+/gu, "").slice(0, 70);
 

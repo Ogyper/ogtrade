@@ -66,6 +66,12 @@ test("entries: zone, breakout and breakdown, without chasing a jump", () => {
   const below = plan({ side: "short", entry: { type: "below", lo: 97, hi: 98 }, stop: 101, target: 80 });
   assert.equal(D.triggered(below, 98.1), false); assert.equal(D.triggered(below, 97.5), true); assert.equal(D.triggered(below, 96), false);
 });
+test("an entry that waits too far from the price is refused, by the normal daily move of the market", () => {
+  const at = (pot, lo, hi, days = { BTC: 0.04 }, o = {}) => D.checkPlan(raw({ pot, entry: { type: "zone", lo, hi }, stop: 88, target: 130, ...o }), px, T, {}, days);
+  assert.ok(at("day", 98, 99).plan); assert.ok(at("day", 98, 99.01).plan); assert.match(at("day", 97, 98.5).error, /1\.5% away.*at most 1\.0%/); assert.ok(at("day", 97, 98.5, {}).plan); // no daily history
+  assert.match(at("long", 97, 97.9, undefined, { stop: 85 }).error, /never fill/); assert.ok(at("long", 97, 98, undefined, { stop: 85 }).plan);
+  assert.match(at("day", 102, 103, undefined, { side: "short", stop: 110, target: 80 }).error, /2\.0% away/); assert.ok(at("day", 99, 101).plan);
+});
 test("a fill too far from the plan is refused", () => { const p = plan(), d = D.newDesk(); assert.match(D.open(d, p, { ...px, BTC: 108 }, T).why, /reward/); });
 test("turbo: isolated stake, liquidation, and never a loss above the stake", () => {
   const d = D.newDesk(), e = D.open(d, plan(turbo), px, T);
@@ -85,8 +91,8 @@ test("leverage caps: long pot 2x, day pot 4x, turbo stakes at most half the pot"
   assert.ok(Object.values(t.pos).reduce((a, p) => a + p.stake, 0) <= 100 + 1e-6);
 });
 test("size shrinks in a drawdown", () => {
-  assert.deepEqual([0, 0.049, 0.05, 0.1, 0.19].map(D.brake), [1, 1, 0.5, 0.25, 0.25]);
-  const d = D.newDesk(); d.peak = 1080; near(D.open(d, plan(), px, T).risk, 15);
+  assert.deepEqual([0, 0.099, 0.1, 0.15, 0.19].map(D.brake), [1, 1, 0.5, 0.25, 0.25]);
+  const d = D.newDesk(); d.peak = 1130; near(D.open(d, plan(), px, T).risk, 15);
 });
 test("one position per pot and market, other pots stay free", () => {
   const d = D.newDesk(); D.open(d, plan(), px, T); assert.equal(D.open(d, plan(), px, T).type, "refused"); assert.equal(D.open(d, plan({ pot: "day" }), px, T).type, "open");
@@ -328,6 +334,25 @@ test("past losses: the worst first, and like for like with the full record", () 
   const a = D.alike(all, { coin: "BTC", side: -1, setup: "reject" }); assert.equal(a.trades, 3); assert.equal(a.wins, 1); assert.ok(Math.abs(a.averageR + 1.4 / 3) < 1e-9); assert.deepEqual(a.losses.map((x) => x.coin), ["ETH", "BTC"]);
   assert.deepEqual(D.alike([], { coin: "BTC", side: 1, setup: "x" }), { trades: 0, wins: 0, averageR: null, losses: [] });
 });
+test("a trade past its stop in a closed market is noticed, and an empty answer is no decision", () => {
+  const p = { coin: "xyz:META", side: 1, entry: 737, stop: 726.2 };
+  assert.equal(D.onBorrowedRoom(p, 724, true), true);
+  assert.equal(D.onBorrowedRoom(p, 727, true), false);
+  assert.equal(D.onBorrowedRoom(p, 724, false), false); // the normal stop closes it
+  assert.equal(D.onBorrowedRoom(p, undefined, true), false);
+  assert.equal(D.onBorrowedRoom({ ...p, stake: 20 }, 724, true), false);
+  assert.equal(A.isEmpty({ message: "placeholder", plans: [] }), true);
+  assert.equal(A.isEmpty({ message: "Nothing new. META stays open.", plans: [] }), false);
+  assert.equal(A.isEmpty({ lesson: null }), false);
+});
+test("the live stream: a headline is cleaned, junk and old news are dropped", () => {
+  const now = Date.parse("2026-12-28T07:08:10Z"), m = (o) => F.streamed(JSON.stringify(o), now);
+  assert.deepEqual(m({ title: "TRUMP: U.S. <b>STRIKE</b>", time: now - 5e3 }), { t: now - 5e3, title: "TRUMP: U.S. STRIKE", source: "Tree News" });
+  assert.equal(m({ title: "later", time: now + 1e9 }).t, now);
+  assert.equal(m({ title: "old", time: now - 2 * 36e5 }), null);
+  assert.equal(m({ user: "x" }), null); assert.equal(F.streamed("ping", now), null); assert.equal(F.streamed("null", now), null);
+  assert.ok(F.HOT.test("US military has launched precision strike against Cuba") && !F.HOT.test("Bitcoin ETF inflows grow"));
+});
 test("two meetings are never less than an hour apart", () => {
   const at = (s) => Date.parse(`2026-12-23T${s}:00Z`), night = at("06:00"); // fixed meetings at 14:10, 17:45 and 21:10 UTC
   assert.ok(C.tooClose(at("13:45"), night)); // PCE is out at 13:30: it joins the 14:10 meeting
@@ -412,4 +437,18 @@ test("the public site hides error texts and costs, and sends the slow parts once
   const s = { now: 1, status: "error: C:/secret", usage: { day: "d", runs: 2, usd: 9 }, secret: 1, chart: null, news: null, heat: [], chat: [{ from: "code", text: "News did not answer: exit 1: /var/lib/x" }], events: [{ type: "error", what: "x" }, { type: "open" }] };
   const o = open(s); assert.equal(/secret|var\/lib|usd/.test(JSON.stringify(o)), false); assert.equal(o.chat[0].text, "News did not answer."); assert.deepEqual(o.events, [{ type: "open" }]);
   const c = copies(o), later = copies({ ...o, now: 2 }); assert.equal(c.v, later.v); assert.equal("chat" in c.small, false); assert.equal(c.full.chat.length, 1); assert.notEqual(copies({ ...o, chat: [] }).v, c.v);
+});
+
+test("week: the money made is counted from the start of the week, and a finished week is kept with its result", () => {
+  const g = D.goalStep(null, 950, T); assert.deepEqual([g.need, g.start, g.until - g.from, g.weeks], [150, 950, 7 * DAY, []]);
+  assert.equal(D.goalStep(g, 2000, T + 7 * DAY - 1), g);
+  const miss = D.goalStep(g, 1099, T + 7 * DAY); assert.deepEqual([miss.start, miss.from, miss.weeks[0].made, miss.weeks[0].met], [1099, T + 7 * DAY, 149, false]);
+  assert.equal(D.goalStep(miss, 1249, T + 14 * DAY).weeks[1].met, true);
+});
+
+test("doubt: a plan the skeptic rejects goes live at half size and counts as live on the page", () => {
+  const full = D.newDesk(), half = D.newDesk(); D.open(full, plan(), px, T); D.open(half, { ...plan(), doubt: "thin reason" }, px, T);
+  const k = D.key("long", "BTC"); near(half.pos[k].risk, full.pos[k].risk / 2);
+  const s = D.newShadow({ ...plan(), doubt: "thin reason" }, false, "no", T); assert.deepEqual([s.accepted, s.live], [false, true]);
+  half.pos[k].opened = T + 5; assert.equal(D.planPaths(half, [s], 5)[0].end, "open");
 });
