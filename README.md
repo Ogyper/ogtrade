@@ -29,7 +29,7 @@ It trades paper money on real prices. There is no proof that it makes money, and
 1. The alarm or the clock calls a meeting. There are three fixed ones a day, around the US stock session.
 2. News and Chart report. Fable writes plans with an entry, a stop, a target and a reason.
 3. Code throws out every plan that breaks a risk limit.
-4. The Skeptic judges what is left. A plan it rejects goes live at half size. It used to have a veto, but of the finished plans 2 of the 12 it accepted won, and 2 of the 11 it rejected.
+4. The Skeptic judges what is left. A plan it rejects, or does not answer, goes live at half size. It used to have a veto, but of the finished plans 2 of the 12 it accepted won, and 2 of the 11 it rejected.
 5. Code waits for the price and opens the trade. It also watches the stop, every five seconds.
 6. When the trade closes, the Coach reviews it. Fable and the Skeptic read the lessons before the next plan.
 
@@ -45,7 +45,7 @@ An agent can only propose. It cannot open a trade, move money or change a limit.
 | Day | $300 | 8%, strong plan 10% | 4x, closed after 24 hours |
 | High leverage | $200 | a stake of 10%, strong plan 15% | 20 to 40x, closed after 48 hours |
 
-The target must be at least 1.5 times the risk after costs. An entry may wait at most a quarter of a normal day's move from the price, or half a day for long-term trades. Trades halve in size at 10% below the peak. Down 5% in a day stops new trades for that day. Down 20% from the peak closes everything.
+On top of that, one trade may lose at most 1.5% of the account at its stop, and all open trades together at most 6%. The target must be at least 1.5 times the risk after costs. An entry may wait at most a quarter of a normal day's move from the price, or half a day for long-term trades. Trades halve in size at 10% below the peak. Down 5% in a day stops new trades for that day. Down 20% from the peak closes everything.
 
 ## Install
 
@@ -89,6 +89,7 @@ To run it on a server, see [deploy](deploy/README.md).
 | `trader/room.html` | The page, in English and Turkish |
 | `trader/public.mjs` | The watch-only site |
 | `trader/gifts.mjs` | The donation reader: balances on Solana, Ethereum, Base and HyperEVM, and the donors' names and notes |
+| `trader/fake-world.mjs` | A made-up exchange and made-up agents, so that the tests can run the whole desk for free |
 | `research/` | The rule tests |
 
 ## What the tests said

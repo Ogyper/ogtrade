@@ -69,10 +69,20 @@ export function fixedMeetings(now) {
     return [["09:10", names[0]], [short ? "11:15" : "12:45", names[1]], [short ? "13:10" : "16:10", names[2]]].map(([time, name]) => ({ t: et(day, time), name }));
   });
 }
-/** Is the real US stock market open, and when is its next closure of more than a day (weekend or holiday)? One that runs now counts. */
+/** Days on which index futures, metals, energy and currencies do not trade at all, the same holidays that docs.trade.xyz lists for 2026 (checked 2026-12-29). shortcut: it had no list for 2027 yet, so those dates are derived; short days are left out. */
+const FUTURES_CLOSED = ["2026-12-25", "2027-01-01", "2027-03-26", "2027-12-24"];
+const weekdays = (now, off) => [...Array(14).keys()].map((n) => new Date(now + (n - 5) * 24 * HOUR).toISOString().slice(0, 10)).filter((day) => !off.includes(day) && ![0, 6].includes(new Date(`${day}T12:00Z`).getUTCDay()));
+const stockDays = (now) => weekdays(now, CLOSED).map((day) => ({ open: et(day, "09:30"), close: et(day, SHORT_DAY.includes(day) ? "13:00" : "16:00") }));
+/** The rest trades from 18:00 New York time on the evening before to 17:00. */
+const futuresDays = (now) => weekdays(now, FUTURES_CLOSED).map((day) => ({ open: et(new Date(Date.parse(day) - 24 * HOUR).toISOString().slice(0, 10), "18:00"), close: et(day, "17:00") }));
+/** The next closure of more than a day (weekend or holiday) of a real market, or the one that runs now. shortcut: Asian stocks get the US hours, which end a closure some hours late. */
+export function longClosure(now, stock = true) {
+  const days = stock ? stockDays(now) : futuresDays(now);
+  return days.map((s, i) => ({ from: s.close, to: days[i + 1]?.open })).find((g) => g.to > now && g.to - g.from > 24 * HOUR) ?? null;
+}
+/** Is the real US stock market open, and when is its next long closure? */
 export function stockHours(now) {
-  const days = [...Array(14).keys()].map((n) => new Date(now + (n - 5) * 24 * HOUR).toISOString().slice(0, 10)).filter((day) => !CLOSED.includes(day) && ![0, 6].includes(new Date(`${day}T12:00Z`).getUTCDay())).map((day) => ({ open: et(day, "09:30"), close: et(day, SHORT_DAY.includes(day) ? "13:00" : "16:00") }));
-  const gap = days.map((s, i) => ({ from: s.close, to: days[i + 1]?.open })).find((g) => g.to > now && g.to - g.from > 24 * HOUR), utc = (t) => new Date(t).toISOString();
+  const days = stockDays(now), gap = longClosure(now), utc = (t) => new Date(t).toISOString();
   return { usStocksOpenNow: days.some((s) => s.open <= now && now < s.close), longClosure: gap ? { runsNow: gap.from <= now, fromUtc: utc(gap.from), toUtc: utc(gap.to), hours: Math.round((gap.to - gap.from) / HOUR) } : null };
 }
 /** Two meetings are never less than an hour apart: true when the last one is too recent or the next fixed one too near. */

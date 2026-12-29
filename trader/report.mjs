@@ -1,6 +1,6 @@
 // Day report from the running bot and its journal: node trader/report.mjs [YYYY-MM-DD]   (local day, default today)
 import { readFileSync } from "node:fs";
-import { POTS, START } from "./desk.mjs";
+import { meanRange, POTS, START } from "./desk.mjs";
 
 const arg = process.argv[2], from = arg ? new Date(`${arg}T00:00`) : new Date(new Date().setHours(0, 0, 0, 0));
 const to = new Date(from); to.setDate(to.getDate() + 1);
@@ -28,6 +28,13 @@ for (const l of live?.lessons.filter((x) => x.t >= +from) ?? []) console.log(`  
 const sk = live?.skeptic, sc = (s) => `${s.closed} finished of ${s.reviewed}, ${s.meanR === null ? "no average yet" : `${s.meanR.toFixed(2)} R on average`}`;
 if (sk) console.log(`  skeptic: accepted plans ${sc(sk.accepted)}; rejected plans ${sc(sk.rejected)}`);
 for (const r of of("research")) for (const m of r.messages) console.log(`  research, ${m.from}: ${m.text}`);
+const all = rows.filter((r) => r.type === "close" && r.t < +to), sum = (l, f) => l.reduce((s, x) => s + f(x), 0), R = (x) => (Number.isFinite(x) ? `${x.toFixed(2)} R` : "not known");
+if (all.length) {
+  console.log(`\nSince start: ${all.length} closed, ${all.filter((c) => c.net > 0).length} won, ${usd(sum(all, (c) => c.net))}: price ${usd(sum(all, (c) => c.net + c.costs - c.funding))}, costs ${usd(-sum(all, (c) => c.costs))}, funding ${usd(sum(all, (c) => c.funding))}`);
+  for (const v of new Set(all.map((c) => c.rules ?? "v4"))) { const l = all.filter((c) => (c.rules ?? "v4") === v), m = meanRange(l.map((c) => c.r)); console.log(`  rules ${v}: ${l.length} trades, ${R(m.mean)} on average, 95% range ${R(m.lo)} to ${R(m.hi)}${m.lo > 0 ? "" : ": no edge shown"}`); }
+  const twin = new Map(rows.filter((r) => r.type === "followed plan" && r.id && r.state === "closed").map((r) => [r.id, r.r]));
+  for (const c of all.slice(-10)) console.log(`  ${c.id ?? "-"} ${c.coin} ${side(c.side)}: ${R(c.r)}, best ${R(c.bestR)}, worst ${R(c.worstR)}${c.fees === undefined ? "" : `, fees $${c.fees.toFixed(2)}, slippage $${c.slippage.toFixed(2)}`}${twin.has(c.id) ? `, left alone ${R(twin.get(c.id))}` : ""}`);
+}
 const other = of("agent failed", "meeting failed", "research failed", "error", "gap", "limit", "no data", "refused", "plan dropped", "event added");
 console.log(`\nProblems, limits and dropped plans: ${other.length}`);
 for (const r of other) console.log(`  ${time(r.t)} ${r.type} ${r.role ?? r.pot ?? ""} ${r.coin ?? ""} ${r.what ?? r.why ?? `${r.minutes} min`}`);

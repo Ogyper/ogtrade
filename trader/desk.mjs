@@ -2,6 +2,8 @@
 import { COST } from "../research/engine.mjs";
 
 export const START = 1000, HOUR = 36e5;
+/** The version of these rules, written on every plan and trade. Raise it with every change of a rule. Records without one were made before 2026-12-29 (v4). */
+export const RULES = "v5";
 /** Each market with its cost class. The index and gold trade on the same venue as the stocks, so they are charged like stocks. */
 export const COINS = { BTC: "crypto", ETH: "crypto", HYPE: "crypto", "xyz:SP500": "stock", "xyz:NVDA": "stock", "xyz:TSLA": "stock", "xyz:META": "stock", "xyz:AAPL": "stock", "xyz:SPCX": "stock", "xyz:ANT": "stock", "xyz:GOLD": "stock" };
 /** Highest leverage Hyperliquid allows per market (checked 2026-12-22). */
@@ -15,14 +17,26 @@ export const POTS = {
 export const SETUPS = ["bounce", "reject", "breakout", "breakdown", "pattern", "news", "unlock", "trend", "value"];
 /** A long-term stop stays this far away: 10%, or three normal days in a market that moves less. A tight stop sold one long in four that was right in the end. */
 export const longRoom = (dayAtr) => (dayAtr > 0 ? Math.min(0.1, 3 * dayAtr) : 0.1);
-/** Stop distance added while the real stock market is closed for a weekend or a holiday, as a share of the entry price. */
 /** How far from the price an entry may wait, as a share of the price. Prices come back by a quarter of a normal day within 24 hours in about 60% of cases, by half a day in 37%. */
 export const reach = (pot, dayAtr) => (dayAtr > 0 ? (pot === "long" ? 0.5 : 0.25) * dayAtr : null);
+/** Stop distance added while the real market is closed for a weekend or a holiday, as a share of the entry price. */
 export const CLOSED_SLACK = 0.01;
+/** Most a trade may lose at its furthest stop, and most all open trades may lose together, as shares of the account. */
+export const TRADE_RISK = 0.015, HEAT = 0.06;
+/** Expected gap between the mid and the fill, per side, spread included. shortcut: an estimate, measure it when real fills exist. */
+export const SLIP = 0.0003;
 const DAY_LIMIT = 0.05, KILL = 0.2, POT_KILL = 0.5, MIN_RR = 1.5, FILL_RR = 1.25, COST_SHARE = 0.2, MIN_NOTIONAL = 10, TURBO_STAKES = 0.5;
 
 /** shortcut: every market outside COINS is charged like a stock, which is more than the exchange takes for a crypto coin. */
 export const cost = (coin) => COST[COINS[coin] ?? "stock"];
+/** Taker fee per side from the exchange's own market list. The venue of the stocks doubles the fee, and most of its markets are in growth mode, which cuts it by 90%. shortcut: base tier, no volume discount. */
+export function feeRate(u) {
+  if (!u?.name?.startsWith("xyz:")) return 0.00045;
+  const s = Number(u.deployerFeeScale ?? 1), fee = 0.00045 * (s < 1 ? s + 1 : s * 2) * (u.growthMode === "enabled" ? 0.1 : 1);
+  return fee > 0 && fee < 0.01 ? fee : null;
+}
+/** Cost per side of a plan or position. Those made before v5 keep the flat rate they were opened with. */
+const rate = (p) => (p.fee1 === undefined ? cost(p.coin) : p.fee1 + SLIP);
 export const key = (pot, coin) => `${pot}|${coin}`;
 const dayOf = (t) => new Date(t).toISOString().slice(0, 10);
 const each = (d, pot) => Object.values(d.pos).filter((p) => !pot || p.pot === pot);
@@ -51,11 +65,11 @@ export const canOpen = (d, pot) => !d.halted && !d.dayLocked && !d.potHalted[pot
 /** `max` is the highest leverage of the exchange, passed in for stocks outside COINS. */
 export const leverageOf = (coin, asked, max = EXCHANGE_LEV[coin]) => Math.min(max, Math.max(20, Math.min(40, asked || 20)));
 /** Price move that liquidates an isolated position: initial margin minus maintenance margin (half of the margin at the highest leverage). */
-export const liqDistance = (coin, lev, max = EXCHANGE_LEV[coin]) => 1 / lev - 1 / (2 * max);
+export const liqDistance = (coin, lev, max = EXCHANGE_LEV[coin], side = 1) => (1 / lev - 1 / (2 * max)) / (1 - side / (2 * max));
 
 /** Reward divided by risk after costs, for an entry at `price`. */
-export function rr(coin, side, price, stop, target) {
-  const c = 2 * cost(coin) * price;
+export function rr(coin, side, price, stop, target, per = cost(coin)) {
+  const c = 2 * per * price;
   return (side * (target - price) - c) / (side * (price - stop) + c);
 }
 /** Why an entry at `price` breaks a rule, or null. Used on the plan and again at the fill. */
@@ -63,15 +77,15 @@ function problem(p, price, minRr) {
   const dist = (p.side * (price - p.stop)) / price;
   if (!(dist > 0)) return "stop is on the wrong side";
   if (dist > 0.25) return "stop is more than 25% away";
-  if (2 * cost(p.coin) > COST_SHARE * dist) return `stop too close: costs would eat over ${COST_SHARE * 100}% of the risk`;
+  if (2 * cost(p.coin) > COST_SHARE * dist) return `stop too close: it must be at least ${((200 * cost(p.coin)) / COST_SHARE).toFixed(2)}% away, or costs and noise decide the trade`;
   if (!(p.side * (p.target - price) > 0)) return "target is on the wrong side";
-  if (rr(p.coin, p.side, price, p.stop, p.target) < minRr) return `reward is under ${minRr} times the risk after costs`;
-  if (p.pot === "turbo" && dist > 0.8 * liqDistance(p.coin, p.leverage, p.maxLev)) return `stop is too close to liquidation at ${p.leverage}x`;
+  if (rr(p.coin, p.side, price, p.stop, p.target, rate(p)) < minRr) return `reward is under ${minRr} times the risk after costs`;
+  if (p.pot === "turbo" && dist > 0.8 * liqDistance(p.coin, p.leverage, p.maxLev, p.side)) return `stop is too close to liquidation at ${p.leverage}x`;
   return null;
 }
 /** Turns one raw plan from the head trader into a plan the code can execute, or says why not. */
-/** `others` holds the stocks outside COINS that have prices and candles right now, each with the highest leverage of the exchange. `dayAtrs` holds the normal daily move per market as a share of its price; without it the long-term stop distance is not checked. */
-export function checkPlan(raw, px, now, others = {}, dayAtrs = null) {
+/** `others` holds the stocks outside COINS that have prices and candles right now, each with the highest leverage of the exchange. `dayAtrs` holds the normal daily move per market as a share of its price; without it the long-term stop distance is not checked. `fees` holds the taker fee per market. */
+export function checkPlan(raw, px, now, others = {}, dayAtrs = null, fees = {}) {
   const no = (why) => ({ error: why });
   const other = Object.hasOwn(others, raw?.coin ?? "");
   if (!other && !Object.hasOwn(COINS, raw?.coin ?? "")) return no("unknown market, or no data for it in this meeting");
@@ -85,11 +99,17 @@ export function checkPlan(raw, px, now, others = {}, dayAtrs = null) {
   const lo = price ?? Number(e.lo), hi = price ?? Number(e.hi), stop = Number(raw.stop), target = Number(raw.target);
   if (![lo, hi, stop, target].every((x) => Number.isFinite(x) && x > 0) || lo > hi) return no("missing or bad prices");
   if (Math.abs(lo / mid - 1) > 0.3 || Math.abs(hi / mid - 1) > 0.3) return no("entry is more than 30% away");
-  const side = raw.side === "long" ? 1 : -1, p = { coin: raw.coin, pot: raw.pot, side, entry: { type: e.type, lo, hi }, stop, target, strong: raw.strength === "strong", setup: raw.setup, leverage: raw.pot === "turbo" ? leverageOf(raw.coin, raw.leverage, others[raw.coin]) : null, ...(other && { maxLev: others[raw.coin] }),
+  const side = raw.side === "long" ? 1 : -1, p = { coin: raw.coin, pot: raw.pot, side, entry: { type: e.type, lo, hi }, stop, target, strong: raw.strength === "strong", setup: raw.setup, leverage: raw.pot === "turbo" ? leverageOf(raw.coin, raw.leverage, others[raw.coin]) : null, ...(other && { maxLev: others[raw.coin] }), ...(fees[raw.coin] > 0 && { fee1: fees[raw.coin] }), rules: RULES, priceAtPlan: mid,
     thesis: String(raw.thesis ?? "").slice(0, 700), wrongIf: String(raw.wrongIf ?? "").slice(0, 400), made: now, expires: now + Math.max(1, Math.min(raw.pot === "long" ? 336 : 48, Number(raw.expiresHours) || 24)) * HOUR };
   if (raw.exitBy) { p.exitBy = Date.parse(raw.exitBy); if (!/Z$/.test(raw.exitBy) || !(p.exitBy > now)) return no("exitBy is not a future UTC time"); p.expires = Math.min(p.expires, p.exitBy); }
   // The worst price at which the plan may fill: the far edge for its side.
   const worst = e.type === "above" ? hi : e.type === "below" ? lo : side > 0 ? hi : lo;
+  const b = raw.basis; // the zone the thesis names: on 2026-12-27 a thesis said 49,246 to 49,265 and its order filled at 49,363
+  if (Number.isFinite(b?.lo) && Number.isFinite(b?.hi)) {
+    p.basis = { lo: b.lo, hi: b.hi };
+    const past = side > 0 ? hi - b.hi : b.lo - lo;
+    if (e.type === "zone" && past > 0.1 * Math.abs(worst - stop) + 1e-9) return no(`the entry reaches ${worst}, but the thesis names ${b.lo} to ${b.hi}`);
+  }
   const why = problem(p, worst, MIN_RR), away = Math.max(lo - mid, mid - hi, 0) / mid, most = reach(p.pot, dayAtrs?.[p.coin]);
   if (most && away > most + 1e-9) return no(`the entry is ${(away * 100).toFixed(1)}% away and would probably never fill: at most ${(most * 100).toFixed(1)}% here`);
   if (!why && dayAtrs && p.pot === "long") {
@@ -106,34 +126,46 @@ export function triggered(plan, price) {
   return price >= lo && price <= hi;
 }
 
-/** Opens a plan at the live price. Returns the event, or a refusal with the reason. */
-export function open(d, plan, px, t) {
+/** The furthest a stop can go: with the room it gets while its real market is closed. Positions from before v5 did not note it. */
+const furthest = (p) => (!p.stake && (p.wide ?? p.coin.includes(":")) ? p.stop - p.side * CLOSED_SLACK * p.entry : p.stop);
+/** What a position costs the account, from its entry, when its furthest stop is hit at that price. A gap can cost more. */
+export const atRisk = (p) => { const x = Math.max(0, p.side * (p.entry - furthest(p)) * p.qty + 2 * p.qty * p.entry * rate(p)); return p.stake ? Math.min(x, p.stake + p.fee) : x; };
+/** All of it together: every open trade stopped out at once. Waiting plans are checked against this when they fill, one after another. */
+export const heat = (d) => each(d).reduce((s, p) => s + atRisk(p), 0);
+
+/** Opens a plan at the live price. Returns the event, or a refusal with the reason. `closes`: the real market closes for a weekend or a holiday while this trade can be open, so its stop can get more room and the size must fit that. */
+export function open(d, plan, px, t, closes = false) {
   const { coin, pot, side } = plan, price = px[coin], P = POTS[pot], k = key(pot, coin);
   const no = (why) => ({ type: "refused", pot, coin, side, why });
   if (d.pos[k]) return no("this pot already has a position in this market");
   if (!canOpen(d, pot)) return no("loss limit");
   const bad = problem(plan, price, FILL_RR); if (bad) return no(bad);
-  const eq = potEquity(d, pot, px), dist = (side * (price - plan.stop)) / price, c = cost(coin), size = (plan.strong ? P.strong : P.risk) * (plan.doubt ? 0.5 : 1) * brake(1 - equity(d, px) / d.peak) * eq;
+  const eq = potEquity(d, pot, px), all = equity(d, px), dist = (side * (price - plan.stop)) / price, c = rate(plan), size = (plan.strong ? P.strong : P.risk) * eq;
+  const wide = closes && pot !== "turbo" && coin.includes(":"), far = dist + (wide ? CLOSED_SLACK : 0) + 2 * c, most = (TRADE_RISK * all) / far;
   let stake = null, notional;
   if (pot === "turbo") {
     stake = Math.min(size, TURBO_STAKES * eq - each(d, pot).reduce((s, p) => s + p.stake, 0));
-    notional = stake * plan.leverage;
-  } else notional = Math.min(size / (dist + 2 * c), P.maxLev * eq - exposure(d, px, pot));
+    notional = Math.min(stake * plan.leverage, most);
+  } else notional = Math.min(size / far, P.maxLev * eq - exposure(d, px, pot), most);
+  notional *= (plan.doubt ? 0.5 : 1) * brake(1 - all / d.peak); // last, so that no limit above can undo a cut
+  const room = (HEAT * all - heat(d)) / far;
+  if (room < notional / 2) return no(`all stops together would cost more than ${HEAT * 100}% of the account`);
+  notional = Math.min(notional, room); if (stake !== null) stake = notional / plan.leverage;
   if (!(notional >= MIN_NOTIONAL)) return no("no size left in this pot");
-  const fee = notional * c, risk = notional * (dist + 2 * c);
+  const fee = notional * c, risk = notional * (dist + 2 * c), marks = { ...(plan.id && { id: plan.id }), rules: RULES, ...(plan.fee1 !== undefined && { fee1: plan.fee1 }) }; // the rules that sized it, also for a plan that waited since before them
   d.cash[pot] -= fee; d.costs += fee;
-  d.pos[k] = { coin, pot, side, qty: notional / price, entry: price, stop: plan.stop, firstStop: plan.stop, ...(plan.room && { room: plan.room }), target: plan.target, liq: stake ? price * (1 - side * liqDistance(coin, plan.leverage, plan.maxLev)) : null, stake, leverage: plan.leverage, risk, fee, funding: 0, opened: t, fundedTo: t, exitBy: plan.exitBy ?? null, worst: 0, best: 0, setup: plan.setup, thesis: plan.thesis, wrongIf: plan.wrongIf };
+  d.pos[k] = { coin, pot, side, qty: notional / price, entry: price, stop: plan.stop, firstStop: plan.stop, ...(plan.room && { room: plan.room }), target: plan.target, liq: stake ? price * (1 - side * liqDistance(coin, plan.leverage, plan.maxLev, side)) : null, stake, leverage: plan.leverage, risk, fee, funding: 0, opened: t, fundedTo: t, exitBy: plan.exitBy ?? null, ...marks, wide, worst: 0, best: 0, setup: plan.setup, thesis: plan.thesis, wrongIf: plan.wrongIf };
   delete d.plans[k];
-  return { type: "open", pot, coin, side, price, notional, stake, leverage: plan.leverage, stop: plan.stop, target: plan.target, risk, fee, setup: plan.setup };
+  return { type: "open", pot, coin, side, price, notional, stake, leverage: plan.leverage, stop: plan.stop, target: plan.target, risk, maxRisk: notional * far, fee, setup: plan.setup, ...marks, priceAtPlan: plan.priceAtPlan, waitedMinutes: Math.round((t - plan.made) / 6e4), rr: rr(coin, side, price, plan.stop, plan.target, c), ...(plan.doubt && { half: true }) };
 }
 
 export function close(d, k, price, t, why) {
-  const p = d.pos[k], fee = p.qty * price * cost(p.coin);
+  const p = d.pos[k], fee = p.qty * price * rate(p);
   const gross = p.stake ? Math.max(openPnl(p, price) - fee, -p.stake) : openPnl(p, price) - fee;
   d.cash[p.pot] += gross; d.costs += fee; delete d.pos[k];
   const net = gross - p.fee + p.funding, s = (d.setups[p.setup] ??= { n: 0, wins: 0, r: 0, net: 0 });
   s.n++; if (net > 0) s.wins++; s.r += net / p.risk; s.net += net;
-  const trade = { type: "close", pot: p.pot, coin: p.coin, side: p.side, entry: p.entry, price, net, r: net / p.risk, worstR: p.worst, bestR: p.best, costs: fee + p.fee, funding: p.funding, leverage: p.leverage, setup: p.setup, thesis: p.thesis, wrongIf: p.wrongIf, why, opened: p.opened, closed: t };
+  const trade = { type: "close", pot: p.pot, coin: p.coin, side: p.side, entry: p.entry, price, net, r: net / p.risk, worstR: p.worst, bestR: p.best, costs: fee + p.fee, ...(p.fee1 !== undefined && { fees: p.fee1 * p.qty * (p.entry + price), slippage: SLIP * p.qty * (p.entry + price) }), ...(p.id && { id: p.id }), rules: p.rules ?? "v4", firstStop: p.firstStop, risk: p.risk, funding: p.funding, leverage: p.leverage, setup: p.setup, thesis: p.thesis, wrongIf: p.wrongIf, why, opened: p.opened, closed: t };
   d.trades = [...d.trades, trade].slice(-60);
   return trade;
 }
@@ -141,9 +173,9 @@ export function close(d, k, price, t, why) {
 export const unreviewed = (d) => d.trades.find((x) => x.review === undefined);
 /** Past its own stop, and only the room for a closed stock market keeps it open. */
 export const onBorrowedRoom = (p, price, shut) => stopNow(p, shut) !== p.stop && p.side * (price - p.stop) <= 0;
-/** The stop that counts now. `shut`: the real stock market is closed for a weekend or a holiday. Then thin trading can push a stock through its stop and back, so it gets more room until the opening bell. High leverage gets none, because liquidation does not move. Names with ":" trade on the venue of the stocks, crypto has no closing hours. */
+/** The stop that counts now. `shut`: the real market of this coin is closed for a weekend or a holiday. Then thin trading can push the price through its stop and back, so it gets more room until the market opens. High leverage gets none, because liquidation does not move. Names with ":" trade on the venue of the stocks, crypto has no closing hours. */
 export const stopNow = (p, shut) => (shut && !p.stake && p.coin.includes(":") ? p.stop - p.side * CLOSED_SLACK * p.entry : p.stop);
-/** Liquidation, stop, target and time limit at the live price. A target fills at its own price, a stop at the worse live price. */
+/** Liquidation, stop, target and time limit at the live price. `shut` is one answer for all, or a function of the coin. A target fills at its own price, a stop at the worse live price. */
 export function watch(d, px, t, shut = false) {
   const out = [];
   for (const [k, p] of Object.entries(d.pos)) {
@@ -151,7 +183,7 @@ export function watch(d, px, t, shut = false) {
     const r = (p.side * p.qty * (price - p.entry)) / p.risk; p.worst = Math.min(p.worst, r); p.best = Math.max(p.best, r);
     const hours = POTS[p.pot].maxHours;
     if (p.liq && p.side * (price - p.liq) <= 0) out.push(close(d, k, p.liq, t, "liquidated"));
-    else if (p.side * (price - stopNow(p, shut)) <= 0) out.push(close(d, k, price, t, "stop"));
+    else if (p.side * (price - stopNow(p, typeof shut === "function" ? shut(p.coin) : shut)) <= 0) out.push(close(d, k, price, t, "stop"));
     else if (p.side * (price - p.target) >= 0) out.push(close(d, k, p.target, t, "target"));
     else if (p.exitBy && t >= p.exitBy) out.push(close(d, k, price, t, "planned exit time"));
     else if (hours && t - p.opened >= hours * HOUR) out.push(close(d, k, price, t, `time limit, ${hours} h`));
@@ -175,13 +207,15 @@ export function tighten(p, stop, mid) {
   if (!Number.isFinite(stop) || p.side * (stop - p.stop) <= 0 || p.side * (mid - stop) <= 0) return false;
   p.stop = stop; return true;
 }
-/** Longs pay a positive rate, shorts receive it. Each hourly rate counts once per position. */
+/** Longs pay a positive rate, shorts receive it. Each hourly rate counts once per position, at the price of its own hour (`px`) when that is known. */
 export function fund(d, coin, rates, mid) {
-  for (const p of each(d)) if (p.coin === coin) for (const { time, rate } of rates) if (time > p.fundedTo) {
-    const x = -p.side * p.qty * mid * rate;
+  for (const p of each(d)) if (p.coin === coin) for (const { time, rate, px } of rates) if (time > p.fundedTo) {
+    const x = -p.side * p.qty * (px ?? mid) * rate;
     d.cash[p.pot] += x; d.funding += x; p.funding += x; p.fundedTo = time;
   }
 }
+/** Each hourly rate with the price at its hour, from candles of an hour or less. Without one the caller's price counts. */
+export const atHour = (rates, bars = []) => rates.map((r) => { const hour = Math.floor(r.time / HOUR) * HOUR, b = bars.findLast((x) => x[0] < hour); return b && hour - b[0] <= HOUR ? { ...r, px: b[4] } : r; });
 /** Daily, total and per-pot loss limits. Needs a fresh price for every open position. */
 export function limits(d, px, t) {
   const eq = equity(d, px), out = [], shut = (list, why) => { for (const p of list) out.push(close(d, key(p.pot, p.coin), px[p.coin], t, why)); };
@@ -196,16 +230,16 @@ export function limits(d, px, t) {
 }
 
 /** A reviewed plan followed on its own paper desk to its end, accepted or not, so the skeptic's yes and no can be compared fairly. Nobody manages it. */
-export const newShadow = (plan, accepted, reason, t) => ({ coin: plan.coin, pot: plan.pot, side: plan.side, setup: plan.setup, accepted, ...(plan.doubt && { live: true }), reason: String(reason).slice(0, 300), made: t, state: "waiting", desk: { ...newDesk(), plans: { [key(plan.pot, plan.coin)]: plan } } });
+export const newShadow = (plan, accepted, reason, t) => ({ ...(plan.id && { id: plan.id }), rules: plan.rules, coin: plan.coin, pot: plan.pot, side: plan.side, setup: plan.setup, accepted, ...(plan.doubt && { live: true }), reason: String(reason).slice(0, 300), made: t, state: "waiting", desk: { ...newDesk(), plans: { [key(plan.pot, plan.coin)]: plan } } });
 export const sameShadow = (s, plan, accepted) => !!s.desk && s.accepted === accepted && s.coin === plan.coin && s.pot === plan.pot && s.side === plan.side;
 export function endShadow(s, trade, t) { Object.assign(s, trade ? { state: "closed", r: trade.r, exit: trade.why } : { state: "no entry" }, { ended: t }); delete s.desk; }
-/** shortcut: fills at the mid without the spread check of real plans, add the order book if results depend on it. */
-export function stepShadow(s, px, t, blocked = false, forced = false, shut = false) {
+/** `blocked`: a real plan could not fill now either, because of an event, news or a wide spread. It has a pot of its own, so it measures the plan and not the account. */
+export function stepShadow(s, px, t, blocked = false, forced = false, shut = false, closes = false) {
   const k = key(s.pot, s.coin), p = s.desk.plans[k];
   if (p) {
     if (t > p.expires || p.side * (px[s.coin] - p.stop) <= 0) return endShadow(s, null, t);
     if (blocked || !triggered(p, px[s.coin])) return;
-    if (open(s.desk, p, px, t).type === "refused") return endShadow(s, null, t);
+    if (open(s.desk, p, px, t, closes).type === "refused") return endShadow(s, null, t);
     s.state = "open"; return;
   }
   const trade = watch(s.desk, px, t, shut)[0] ?? (forced ? close(s.desk, k, px[s.coin], t, "closed before an event") : null);
@@ -238,6 +272,13 @@ export function otherStocks(meta, rows, about) {
     out[u.name] = { name: String(a?.displayName ?? u.name.replace("xyz:", "")).slice(0, 30), kind, maxLev: u.maxLeverage, about: (a?.keywords ?? []).join(", ").slice(0, 60), price, change24hPct: Math.round((price / r.prevDayPx - 1) * 1e4) / 100, volume24hUsd: Math.round(r.dayNtlVlm), spreadPct: bid > 0 && ask > 0 ? Math.round((ask / bid - 1) * 1e4) / 100 : null };
   });
   return out;
+}
+/** Mean of results in R with its 95% range, by drawing them again 4,000 times. Always the same answer for the same list. */
+export function meanRange(rs) {
+  if (!rs.length) return null;
+  let x = 7; const rnd = () => (x = (x * 16807) % 2147483647) / 2147483647, mean = (l) => l.reduce((a, b) => a + b, 0) / l.length;
+  const means = Array.from({ length: 4000 }, () => mean(rs.map(() => rs[Math.floor(rnd() * rs.length)]))).sort((a, b) => a - b);
+  return { mean: mean(rs), lo: means[100], hi: means[3899] };
 }
 /** The trades that lost most in units of their risk, worst first, out of the whole record. */
 export const worstLosses = (trades, n) => trades.filter((x) => x.net < 0).sort((a, b) => a.r - b.r).slice(0, n);

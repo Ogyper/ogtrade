@@ -40,6 +40,7 @@ const extras = () => [...new Set([...S.guests, ...inUse(desks())])]; // the stoc
 const known = () => ({ ...S.universe, ...S.px }); // names an agent may use, also of a held coin that fell off the list
 const SCAN = {}; // market outside the 11 -> its last chart scan
 const lost = {}; // held stock outside the 11 -> since when it has no price
+const FEES = {}; // market -> taker fee of the exchange, renewed every hour; without one the old flat cost counts
 const WIDE_PX = {}, WIDE_BARS = {}; // filled when they load, trading never waits for them
 const BARS = {}, suspect = {}, calendar = () => [...C.EVENTS, ...S.found, ...Object.values(S.results)].sort((a, b) => a.t - b.t);
 let status = "starting", running = false, nextTry = 0, nextHourTry = 0, lastError = "";
@@ -112,6 +113,7 @@ async function loadUniverse() {
   try {
     const [x, coins, about] = await Promise.all([api({ type: "metaAndAssetCtxs", dex: "xyz" }), api({ type: "metaAndAssetCtxs" }), api({ type: "perpConciseAnnotations" })]), all = { ...D.otherStocks(...x, about), ...D.otherStocks(...coins, about) };
     if (Object.keys(all).length) S.universe = all;
+    for (const u of [...x[0].universe, ...coins[0].universe]) FEES[u.name] = D.feeRate(u);
   } catch (e) { console.error("stock list:", e.message); }
 }
 /** Candles of one stock outside the 11. False when there is too little history or it is stale. */
@@ -140,11 +142,13 @@ async function catchUp(now) {
   }));
   log({ type: "gap", minutes: Math.round((now - from) / 6e4) });
   for (const [c, bars, rates] of seen) {
-    for (const d of desks()) D.fund(d, c, rates, S.px[c]);
-    for (const s of S.shadows) if (s.state === "open" && s.coin === c) { const e = D.missed(s.desk, D.key(s.pot, c), bars, S.px[c], now, marketShut); if (e) D.endShadow(s, e, now); }
-    for (const [k, p] of Object.entries(S.desk.pos)) if (p.coin === c) closed(D.missed(S.desk, k, bars, S.px[c], now, marketShut));
+    for (const d of desks()) D.fund(d, c, D.atHour(rates, bars), S.px[c]);
+    const shut = (t) => marketShut(t, c);
+    for (const s of S.shadows) if (s.state === "open" && s.coin === c) { const e = D.missed(s.desk, D.key(s.pot, c), bars, S.px[c], now, shut); if (e) { D.endShadow(s, e, now); followed(s); } }
+    for (const [k, p] of Object.entries(S.desk.pos)) if (p.coin === c) closed(D.missed(S.desk, k, bars, S.px[c], now, shut));
   }
 }
+const followed = (s) => log({ type: "followed plan", id: s.id, rules: s.rules, coin: s.coin, pot: s.pot, side: s.side, accepted: s.accepted, state: s.state, r: s.r, why: s.exit });
 function closed(e) {
   if (!e) return; log(e);
   if (e.type === "close") say("code", "all", `Closed ${short(e.coin)} ${e.side > 0 ? "long" : "short"} (${D.POTS[e.pot].label}) at ${e.price}: ${e.net < 0 ? "-" : "+"}$${Math.abs(e.net).toFixed(2)}, ${round(e.r, 1)} R. Reason: ${e.why}.`);
@@ -156,13 +160,13 @@ async function hourStep(now) {
   const data = await Promise.all(COINS.map(async (c) => { const [h, d, rates] = await Promise.all([history(c, "1h", 1500 * HOUR, now), history(c, "1d", 400 * 24 * HOUR, now), funding(c)]); return { c, h, d, rates, ok: D.isCurrent(h, now) }; }));
   if (data.some((x) => !x.ok) && !late) return;
   for (const { c, h, d, rates, ok } of data) {
-    for (const d of desks()) D.fund(d, c, rates, S.px[c]);
+    for (const d of desks()) D.fund(d, c, D.atHour(rates, h), S.px[c]);
     if (!ok) { delete BARS[c]; log({ type: "no data", coin: c, what: "last hourly candle is missing: no new trades" }); continue; }
     BARS[c] = { "1h": h, "4h": fourHours(h), "1d": d };
     const move = h.at(-1)[4] / h.at(-2)[4] - 1, normal = normalHour(h.slice(0, -1));
     if (S.lastHour && Math.abs(move) > Math.max(JOLT, 2.5 * normal)) jolt(`${short(c)} moved ${pct(move)}% in one hour, ${round(Math.abs(move) / normal, 1)} times its normal range`, now);
   }
-  await Promise.allSettled([loadUniverse(), ...extras().map(async (c) => { const rates = await funding(c); for (const d of desks()) D.fund(d, c, rates, S.px[c]); await loadExtra(c); })]);
+  await Promise.allSettled([loadUniverse(), ...extras().map(async (c) => { const rates = await funding(c); await loadExtra(c).catch(() => false); for (const d of desks()) D.fund(d, c, D.atHour(rates, BARS[c]?.["1h"]), S.px[c]); })]);
   await Promise.allSettled(Object.keys(WIDE).map(async (c) => {
     const h = BARS[c]?.["1h"] ?? await history(c, "1h", 1500 * HOUR, now); if (D.isCurrent(h, now)) WIDE_BARS[c] = h; else delete WIDE_BARS[c];
   }));
@@ -185,7 +189,7 @@ async function contexts() {
 async function marketRow(c, ctx) {
   const bars = BARS[c]["1h"], book = await api({ type: "l2Book", coin: c });
   const px = S.px[c], ago = (h) => (bars.length > h ? pct(px / bars.at(-h)[4] - 1) : null), depth = (side) => book.levels[side].filter((l) => Math.abs(l.px / px - 1) < 0.002).reduce((s, l) => s + l.px * l.sz, 0), bid = depth(0), ask = depth(1);
-  return { coin: c, price: px, changePct: { h1: ago(1), h4: ago(4), h24: ago(24), d3: ago(72), d7: ago(168), d28: ago(672) }, fundingPctPerDay: round(ctx[c].funding * 2400, 4), openInterestUsd: Math.round(ctx[c].openInterest * px), volume24hUsd: Math.round(ctx[c].dayNtlVlm), bookBidShareNearPrice: round(bid / (bid + ask || 1)), spreadPct: round((book.levels[1][0]?.px / book.levels[0][0]?.px - 1) * 100, 3), last24hCloses: bars.slice(-24).map((r) => r[4]) };
+  return { coin: c, price: px, changePct: { h1: ago(1), h4: ago(4), h24: ago(24), d3: ago(72), d7: ago(168), d28: ago(672) }, fundingPctPerDay: round(ctx[c].funding * 2400, 4), openInterestUsd: Math.round(ctx[c].openInterest * px), volume24hUsd: Math.round(ctx[c].dayNtlVlm), bookBidShareNearPrice: round(bid / (bid + ask || 1)), spreadPct: round((book.levels[1][0]?.px / book.levels[0][0]?.px - 1) * 100, 3), roundTripCostPct: round(200 * (FEES[c] ? FEES[c] + D.SLIP : D.cost(c)), 3), last24hCloses: bars.slice(-24).map((r) => r[4]) };
 }
 /** The markets outside the 11 that matter in this decision, with prices, levels and their link to the S&P 500. One that fails is left out. They come from the scout, from the sectors in the news, and in a team meeting from the chart scan. */
 async function otherMarkets(raw, sectors, scans = []) {
@@ -218,7 +222,13 @@ function calendarView(now) {
   const show = (e) => ({ name: e.name, utc: new Date(e.t).toISOString(), hoursFromNow: round((e.t - now) / HOUR, 1), markets: e.coins });
   return { justOut: calendar().filter((e) => e.t <= now && now - e.t < 24 * HOUR).map(show), next28Days: C.upcoming(calendar(), now).map(show), noDateYet: C.UNDATED };
 }
-const marketShut = (t) => !!C.stockHours(t).longClosure?.runsNow;
+/** Stocks follow the stock market. Indexes, metals, energy and currencies follow their futures. Crypto never closes. */
+const closure = (t, c) => (c.includes(":") ? C.longClosure(t, !["xyz:SP500", "xyz:GOLD"].includes(c) && !["index", "commodity", "currency"].includes(S.universe[c]?.kind)) : null);
+const marketShut = (t, c) => closure(t, c)?.from <= t;
+/** Can the real market of this plan close for long while the trade is open? */
+const closesDuring = (p, t) => closure(t, p.coin)?.from < Math.min(p.exitBy ?? Infinity, t + (D.POTS[p.pot].maxHours ?? Infinity) * HOUR);
+/** Is the gap between the best bid and ask too wide to trade now? */
+const wideSpread = async (coin) => { const { levels } = await api({ type: "l2Book", coin }), bid = +levels[0][0]?.px, ask = +levels[1][0]?.px; return !(ask / bid - 1 <= MAX_SPREAD); };
 /** The normal daily move per market as a share of its price, from closed daily candles. */
 const dayAtrs = () => Object.fromEntries([...COINS, ...extras()].filter((c) => BARS[c]?.["1d"]?.length >= 15).map((c) => { const b = BARS[c]["1d"]; return [c, atrs(b).at(-1) / b.at(-1)[4]]; }));
 const planView = (p) => ({ coin: p.coin, pot: p.pot, side: p.side > 0 ? "long" : "short", entry: p.entry, stop: p.stop, target: p.target, strength: p.strong ? "strong" : "normal", ...(p.doubt && { halfSizeBecause: p.doubt }), leverage: p.leverage, setup: p.setup, exitBy: p.exitBy ? new Date(p.exitBy).toISOString() : null, thesis: p.thesis, wrongIf: p.wrongIf, waitsUntil: new Date(p.expires).toISOString() });
@@ -226,7 +236,7 @@ function deskView(now) {
   const d = S.desk, px = S.px;
   const g = S.goal, eq = D.equity(d, px);
   return { ...(g && { weeklyGoal: { mustMakeUsd: g.need, madeSoFarUsd: round(eq - g.start), missingUsd: round(g.need - (eq - g.start)), daysLeft: round((g.until - now) / (24 * HOUR), 1), endsUtc: new Date(g.until).toISOString(), pastWeeks: g.weeks.slice(-4).map((w) => ({ madeUsd: round(w.made), met: w.met })) } }), equity: round(eq), start: D.START, holdInstead: round(holdEquity()), pots: Object.keys(D.POTS).map((k) => ({ pot: k, equity: round(D.potEquity(d, k, px)), start: D.POTS[k].start, newTradesAllowed: D.canOpen(d, k) })),
-    positions: Object.values(d.pos).map((p) => ({ coin: p.coin, pot: p.pot, side: p.side > 0 ? "long" : "short", entry: p.entry, stop: p.stop, ...(D.stopNow(p, marketShut(now)) !== p.stop && { stopUntilStocksOpen: round(D.stopNow(p, true), 4) }), target: p.target, liquidation: p.liq, leverage: p.leverage, sizeUsd: Math.round(p.qty * px[p.coin]), pnlUsd: round(D.openPnl(p, px[p.coin])), pnlR: round((p.side * p.qty * (px[p.coin] - p.entry)) / p.risk), hoursHeld: Math.round((now - p.opened) / HOUR), exitBy: p.exitBy ? new Date(p.exitBy).toISOString() : null, thesis: p.thesis, wrongIf: p.wrongIf })),
+    positions: Object.values(d.pos).map((p) => ({ coin: p.coin, pot: p.pot, side: p.side > 0 ? "long" : "short", entry: p.entry, stop: p.stop, ...(D.stopNow(p, marketShut(now, p.coin)) !== p.stop && { stopUntilStocksOpen: round(D.stopNow(p, true), 4) }), target: p.target, liquidation: p.liq, leverage: p.leverage, sizeUsd: Math.round(p.qty * px[p.coin]), pnlUsd: round(D.openPnl(p, px[p.coin])), pnlR: round((p.side * p.qty * (px[p.coin] - p.entry)) / p.risk), hoursHeld: Math.round((now - p.opened) / HOUR), exitBy: p.exitBy ? new Date(p.exitBy).toISOString() : null, thesis: p.thesis, wrongIf: p.wrongIf })),
     waitingPlans: Object.values(d.plans).map(planView), recentRefusals: S.refusals,
     resultsPerSetup: Object.fromEntries(Object.entries(d.setups).map(([k, s]) => [k, { trades: s.n, wins: s.wins, averageR: round(s.r / s.n), netUsd: round(s.net) }])),
     closedTrades: d.trades.slice(-10).map(tradeView), worstLosses: D.worstLosses(d.trades, 6).map(tradeView), lessons: S.lessons.map((l) => l.text) };
@@ -361,7 +371,7 @@ async function fastCall(u) {
 /** Why the team should meet now, or null. */
 function due(now) {
   if (S.alarm && now - S.alarm.t > 2 * HOUR) { dropUnchecked(); S.alarm = null; }
-  if (running || now < nextTry || S.desk.halted || COINS.some((c) => !BARS[c])) return null;
+  if (running || now < nextTry || S.lastHour !== Math.floor(now / HOUR) /* the new hour's candles come first: meetings at midnight failed without them */ || S.desk.halted || COINS.some((c) => !BARS[c])) return null;
   const e = C.needsDecision(calendar().filter((e) => !e.other || inUse([S.desk]).includes(e.coins[0])), now, S.lastAsked), news = [e && `${e.name} just came out`, S.alarm?.why].filter(Boolean), judging = S.urgent.length > 0 && !e;
   const fixed = slotOf(now); if (fixed.t > S.slot && fixed.t - S.lastRun > 10 * 6e4) return S.lastRun ? [fixed.name, ...news].join(". Also: ") : "first meeting";
   if (C.tooClose(now, S.lastRun)) return null; // what came up waits and joins the next meeting
@@ -379,7 +389,7 @@ function dropUnchecked() {
   S.desk.plans = {}; log({ type: "plan dropped", what: "all waiting plans: no meeting could judge the breaking news" }); say("code", "all", "Dropped all waiting plans: no meeting could judge the breaking news.");
 }
 /** Everything Fable and the skeptic see. */
-const factsFor = (why, now, markets, others) => ({ utc: new Date().toISOString(), calledBecause: why, stockHours: C.stockHours(now), stockMarketMeetings: C.fixedMeetings(now).filter((m) => m.t > now).slice(0, 3).map((m) => ({ utc: new Date(m.t).toISOString(), what: m.name })), yourExtraMeetings: S.extra.map((m) => ({ utc: new Date(m.t).toISOString(), why: m.name })), breakingNewsLast24h: S.alerts.filter((a) => now - a.t < 24 * HOUR), calendar: calendarView(now), bettingOdds: oddsView(ODDS, now), newsReport: { hoursOld: round((now - S.news.t) / HOUR, 1), ...S.news.out }, chartReport: S.chart.out, measuredLevels: measured(3), longStopMinPct: Object.fromEntries([...new Set([...COINS, ...(others ?? []).map((o) => o.coin)])].map((c) => [c, Math.ceil(D.longRoom(dayAtrs()[c]) * 1000) / 10])), entryReachPct: Object.fromEntries([...new Set([...COINS, ...(others ?? []).map((o) => o.coin)])].filter((c) => dayAtrs()[c]).map((c) => [c, { dayAndTurbo: round(D.reach("day", dayAtrs()[c]) * 100, 2), long: round(D.reach("long", dayAtrs()[c]) * 100, 2) }])), markets, otherMarkets: others, widerMarket: wider(), yourLastBigPicture: S.big && { hoursOld: round((now - S.big.t) / HOUR, 1), ...S.big.out }, research: researchView(), desk: deskView(now) });
+const factsFor = (why, now, markets, others) => ({ utc: new Date().toISOString(), calledBecause: why, stockHours: C.stockHours(now), futuresClosure: Object.fromEntries(Object.entries(C.longClosure(now, false) ?? {}).map(([k, t]) => [`${k}Utc`, new Date(t).toISOString()])), stockMarketMeetings: C.fixedMeetings(now).filter((m) => m.t > now).slice(0, 3).map((m) => ({ utc: new Date(m.t).toISOString(), what: m.name })), yourExtraMeetings: S.extra.map((m) => ({ utc: new Date(m.t).toISOString(), why: m.name })), breakingNewsLast24h: S.alerts.filter((a) => now - a.t < 24 * HOUR), calendar: calendarView(now), bettingOdds: oddsView(ODDS, now), newsReport: { hoursOld: round((now - S.news.t) / HOUR, 1), ...S.news.out }, chartReport: S.chart.out, measuredLevels: measured(3), longStopMinPct: Object.fromEntries([...new Set([...COINS, ...(others ?? []).map((o) => o.coin)])].map((c) => [c, Math.ceil(D.longRoom(dayAtrs()[c]) * 1000) / 10])), entryReachPct: Object.fromEntries([...new Set([...COINS, ...(others ?? []).map((o) => o.coin)])].filter((c) => dayAtrs()[c]).map((c) => [c, { dayAndTurbo: round(D.reach("day", dayAtrs()[c]) * 100, 2), long: round(D.reach("long", dayAtrs()[c]) * 100, 2) }])), markets, otherMarkets: others, widerMarket: wider(), yourLastBigPicture: S.big && { hoursOld: round((now - S.big.t) / HOUR, 1), ...S.big.out }, research: researchView(), desk: deskView(now) });
 /** Fable decides, code checks the limits, the skeptic judges. His no halves the size and stops nothing: after 23 finished plans his no was worth as much as his yes. */
 async function decide(now, facts) {
   const d = S.desk;
@@ -388,31 +398,33 @@ async function decide(now, facts) {
   S.big = { t: done, out: head.bigPicture }; S.refusals = [];
   const good = [], refuse = (p, by, reason) => S.refusals.push({ coin: p.coin, pot: p.pot, side: p.side, by, reason });
   for (const raw of head.plans.slice(0, 6)) {
-    const r = D.checkPlan(raw, S.px, done, Object.fromEntries(extras().filter((c) => BARS[c]).map((c) => [c, S.universe[c]?.maxLev])), dayAtrs()), taken = d.pos[D.key(raw.pot, raw.coin)];
+    const r = D.checkPlan(raw, S.px, done, Object.fromEntries(extras().filter((c) => BARS[c]).map((c) => [c, S.universe[c]?.maxLev])), dayAtrs(), FEES), taken = d.pos[D.key(raw.pot, raw.coin)];
     if (taken || r.error) { refuse(raw, "code", taken ? "this pot already holds this market" : r.error); continue; }
     const gone = (p, l) => l.some((x) => x.coin === p.coin && x.pot === p.pot), full = crowded(r.plan, [...Object.values(d.pos).filter((p) => !gone(p, head.manage.filter((m) => m.action === "close"))), ...Object.values(d.plans).filter((p) => !gone(p, head.cancel)), ...good]);
     if (full) { refuse(raw, "code", `two other markets in "${full}" already go this way, a third is the same bet`); continue; }
-    good.push(r.plan);
+    r.plan.id = `P${(S.planNo = (S.planNo ?? 0) + 1)}`; good.push(r.plan);
   }
   say("head", "all", head.message, { plans: good.map(planView), cancel: head.cancel, manage: head.manage });
   if (!facts.fastCall) S.extra = C.extraMeetings(head.extraMeetings, done);
   if (S.extra.length && !facts.fastCall) say("code", "all", `Extra meetings asked for by Fable: ${S.extra.map((m) => `${new Date(m.t).toISOString().slice(11, 16)} UTC, ${m.name}`).join(". ")}`);
   for (const x of S.refusals) say("code", "head", `Refused ${short(x.coin)} ${x.side} (${D.POTS[x.pot]?.label ?? x.pot}): ${x.reason}.`);
-  for (const x of head.cancel) if (d.plans[D.key(x.pot, x.coin)]) { delete d.plans[D.key(x.pot, x.coin)]; log({ type: "plan cancelled", pot: x.pot, coin: x.coin, what: x.why }); }
+  for (const x of head.cancel) if (d.plans[D.key(x.pot, x.coin)]) { const { id } = d.plans[D.key(x.pot, x.coin)]; delete d.plans[D.key(x.pot, x.coin)]; log({ type: "plan cancelled", id, pot: x.pot, coin: x.coin, what: x.why }); }
   for (const m of head.manage) {
     const k = D.key(m.pot, m.coin), p = d.pos[k]; if (!p) continue;
     if (m.action === "close") closed(D.close(d, k, S.px[m.coin], Date.now(), `Fable closed it: ${m.why.slice(0, 160)}`));
-    else if (m.action === "tighten" && D.tighten(p, m.stop, S.px[m.coin])) { log({ type: "stop moved", pot: m.pot, coin: m.coin, what: `stop now ${m.stop}. ${m.why}` }); say("code", "all", `Stop on ${short(m.coin)} moved to ${m.stop}.`); }
+    else if (m.action === "tighten" && D.tighten(p, m.stop, S.px[m.coin])) { log({ type: "stop moved", id: p.id, pot: m.pot, coin: m.coin, what: `stop now ${m.stop}. ${m.why}` }); say("code", "all", `Stop on ${short(m.coin)} moved to ${m.stop}.`); }
   }
   if (good.length) {
-    const g = D.shadowScore(S.shadows), v = await agent("skeptic", { plans: good.map((p, n) => { const a = D.alike(d.trades, p); return { n: n + 1, ...planView(p), pastTradesLikeThis: { ...a, averageR: a.averageR === null ? null : round(a.averageR), losses: a.losses.map(tradeView) } }; }), ...facts, bigPicture: head.bigPicture, yourScore: { yes: g.accepted, no: g.rejected }, desk: deskView(Date.now()) }).catch(() => null); // without him the plans still go live
-    if (!v) say("code", "all", "The Skeptic did not answer. The plans go live without his check.");
+    const g = D.shadowScore(S.shadows), v = await agent("skeptic", { plans: good.map((p, n) => { const a = D.alike(d.trades, p); return { n: n + 1, ...planView(p), pastTradesLikeThis: { ...a, averageR: a.averageR === null ? null : round(a.averageR), losses: a.losses.map(tradeView) } }; }), ...facts, bigPicture: head.bigPicture, yourScore: { yes: g.accepted, no: g.rejected }, desk: deskView(Date.now()) }).catch(() => null); // without him the plans go live at half size
+    if (!v) say("code", "all", "The Skeptic did not answer. The plans go live at half size.");
     const verdict = good.map((_, i) => v?.verdicts.find((x) => x.n === i + 1));
-    if (v) say("skeptic", "head", v.message, { verdicts: good.map((p, i) => ({ coin: p.coin, pot: p.pot, side: p.side > 0 ? "long" : "short", accept: verdict[i]?.accept !== false, half: verdict[i]?.accept === false, why: verdict[i]?.why ?? "no verdict" })) });
+    if (v) say("skeptic", "head", v.message, { verdicts: good.map((p, i) => ({ coin: p.coin, pot: p.pot, side: p.side > 0 ? "long" : "short", accept: verdict[i]?.accept !== false, half: verdict[i]?.accept !== true, why: verdict[i]?.why ?? "no verdict" })) });
     good.forEach((p, i) => {
-      if (verdict[i]?.accept === false) p.doubt = verdict[i].why.slice(0, 300);
-      if (verdict[i] && !S.shadows.some((s) => D.sameShadow(s, p, verdict[i].accept === true))) S.shadows = [...S.shadows, D.newShadow(p, verdict[i].accept === true, verdict[i].why, Date.now())].slice(-300);
-      d.plans[D.key(p.pot, p.coin)] = p; log({ type: "plan", ...planView(p) });
+      if (verdict[i]?.accept !== true) p.doubt = verdict[i]?.why.slice(0, 300) || "The Skeptic gave no verdict.";
+      const same = verdict[i] && S.shadows.filter((s) => D.sameShadow(s, p, verdict[i].accept === true)), k = D.key(p.pot, p.coin), old = d.plans[k];
+      for (const s of same || []) if (s.state === "waiting") D.endShadow(s, null, Date.now()); // the new plan takes its place, as on the real desk
+      if (same && !same.some((s) => s.desk)) S.shadows = [...S.shadows, D.newShadow(p, verdict[i].accept === true, verdict[i].why, Date.now())].slice(-300);
+      d.plans[k] = p; log({ type: "plan", id: p.id, rules: p.rules, ...(old && { replaces: old.id ?? "older plan", was: planView(old) }), priceAtPlan: p.priceAtPlan, basis: p.basis, skeptic: verdict[i] ? verdict[i].accept : "no verdict", ...planView(p) });
     });
   }
 }
@@ -472,14 +484,13 @@ async function runPlans(now, fresh) {
   const d = S.desk;
   if (S.alarm?.news) return; // breaking news: the plans were made without it
   for (const [k, p] of Object.entries(d.plans)) {
-    const px = S.px[p.coin], drop = (what) => { delete d.plans[k]; log({ type: "plan dropped", pot: p.pot, coin: p.coin, what }); say("code", "head", `Dropped the ${short(p.coin)} plan (${D.POTS[p.pot].label}): ${what}.`); };
+    const px = S.px[p.coin], drop = (what) => { delete d.plans[k]; log({ type: "plan dropped", id: p.id, pot: p.pot, coin: p.coin, what }); say("code", "head", `Dropped the ${short(p.coin)} plan (${D.POTS[p.pot].label}): ${what}.`); };
     if (now > p.expires) { drop("the entry price did not come in time"); continue; }
     if (!fresh[p.coin]) continue;
     if (p.side * (px - p.stop) <= 0) { drop("price reached the stop before the entry"); continue; }
     if (!D.triggered(p, px) || (p.pot === "turbo" && C.blocksMargin(calendar(), p.coin, now))) continue;
-    const { levels } = await api({ type: "l2Book", coin: p.coin }), bid = +levels[0][0]?.px, ask = +levels[1][0]?.px;
-    if (!(ask / bid - 1 <= MAX_SPREAD) || d.plans[k] !== p) continue; // wide spread: try again on the next tick
-    const e = D.open(d, p, S.px, now);
+    if (await wideSpread(p.coin) || d.plans[k] !== p) continue; // wide spread: try again on the next tick
+    const e = D.open(d, p, S.px, now, closesDuring(p, now));
     if (e.type === "refused") drop(e.why);
     else { log(e); say("code", "all", `Opened ${short(p.coin)} ${p.side > 0 ? "long" : "short"} (${D.POTS[p.pot].label}) at ${e.price}, $${e.notional.toFixed(0)}${e.leverage ? ` at ${e.leverage}x with a $${e.stake.toFixed(0)} stake` : ""}. Stop ${e.stop}, target ${e.target}.`); }
   }
@@ -491,7 +502,7 @@ async function tick() {
   Object.assign(S.px, fresh);
   const full = COINS.every((c) => fresh[c]);
   if (full && S.lastTick && now - S.lastTick > 6e4) await catchUp(now);
-  for (const e of D.watch(d, fresh, now, marketShut(now))) closed(e);
+  for (const e of D.watch(d, fresh, now, (c) => marketShut(now, c))) closed(e);
   if (!full) { status = `no fresh price for ${COINS.filter((c) => !fresh[c]).map(short).join(", ")}: no new trades`; return; }
   S.hold ??= Object.fromEntries(COINS.map((c) => [c, (D.START / COINS.length) * (1 - D.cost(c)) / S.px[c]]));
   for (const [k, p] of Object.entries(d.pos)) if (!D.COINS[p.coin]) { // a stock that left the exchange must not stay open for ever
@@ -500,7 +511,7 @@ async function tick() {
   }
   for (const e of D.limits(d, S.px, now)) closed(e);
   for (const [k, p] of Object.entries(d.pos)) { const e = p.pot === "turbo" && C.forcesClose(calendar(), p.coin, now); if (e) closed(D.close(d, k, S.px[p.coin], now, `closed before ${e.name}`)); }
-  for (const p of Object.values(d.pos)) if (D.onBorrowedRoom(p, fresh[p.coin], marketShut(now)) && !(now - p.asked < 3 * HOUR)) { p.asked = now; raise(`${short(p.coin)} is past its stop ${p.stop} and only the closed stock market keeps it open: close it or say why not`); }
+  for (const p of Object.values(d.pos)) if (D.onBorrowedRoom(p, fresh[p.coin], marketShut(now, p.coin)) && !(now - p.asked < 3 * HOUR)) { p.asked = now; raise(`${short(p.coin)} is past its stop ${p.stop} and only the closed market keeps it open: close it or say why not`); }
   const before = S.goal; S.goal = D.goalStep(S.goal, D.equity(d, S.px), now);
   if (before && S.goal !== before) { const w = S.goal.weeks.at(-1); log({ type: "week", what: `$${w.made.toFixed(2)} made of the $${S.goal.need} the desk must earn: ${w.met ? "goal met" : "goal missed"}` }); }
   S.lastTick = now; status = "running";
@@ -509,13 +520,16 @@ async function tick() {
   scanNext(now); shocks(now); whyDown(now); newsWatch(now).catch((e) => console.error("news watch:", e.message)); translate(now);
   await runPlans(now, fresh);
   for (const s of S.shadows) if (s.desk && fresh[s.coin]) {
-    D.stepShadow(s, S.px, now, s.pot === "turbo" && !!C.blocksMargin(calendar(), s.coin, now), s.pot === "turbo" && !!C.forcesClose(calendar(), s.coin, now), marketShut(now));
-    if (!s.desk) log({ type: "followed plan", coin: s.coin, pot: s.pot, side: s.side, accepted: s.accepted, state: s.state, r: s.r, why: s.exit });
+    const plan = s.desk.plans[D.key(s.pot, s.coin)];
+    let blocked = !!S.alarm?.news || (s.pot === "turbo" && !!C.blocksMargin(calendar(), s.coin, now));
+    if (plan && !blocked && D.triggered(plan, S.px[s.coin])) { blocked = await wideSpread(s.coin).catch(() => true); if (!s.desk) continue; }
+    D.stepShadow(s, S.px, now, blocked, s.pot === "turbo" && !!C.forcesClose(calendar(), s.coin, now), marketShut(now, s.coin), !!plan && closesDuring(plan, now));
+    if (!s.desk) followed(s);
   }
   if (now > nextReview && D.unreviewed(d)) reviewTrades();
   weeklyResearch(now);
   S.urgent = S.urgent.filter((u) => now - u.t < 20 * 6e4); // too old for a fast call: the alarm still brings it to the team
-  const reason = due(now), ready = S.urgent.find((u) => u.check); if (reason) meet(reason); else if (ready && !running) fastCall(ready);
+  const reason = due(now), ready = S.urgent.find((u) => u.check); if (reason) meet(reason); else if (ready && !running && S.lastHour === Math.floor(now / HOUR)) fastCall(ready);
   checkNews();
 }
 
@@ -527,7 +541,7 @@ const view = () => {
   return { now, status, lastTick: S.lastTick, started: S.started, version: S.version, start: D.START, px: S.px, extras: shown().filter((c) => BARS[c]), names: Object.fromEntries([...new Set([...extras(), ...d.trades.map((x) => x.coin), ...S.events.map((x) => x.coin).filter(Boolean)])].filter((c) => !D.COINS[c]).map((c) => [short(c), S.universe[c]?.name ?? short(c)])), running, busy, team: Object.fromEntries(Object.entries(TEAM).map(([k, a]) => [k, { name: a.name, model: a.model }])),
     equity: D.equity(d, S.px), hold: holdEquity(), goal: S.goal && { ...S.goal, made: D.equity(d, S.px) - S.goal.start }, dayStart: d.dayStart, maxDrawdown: d.maxDrawdown, costs: d.costs, funding: d.funding, dayLocked: d.dayLocked, halted: d.halted,
     pots: Object.entries(D.POTS).map(([k, p]) => ({ pot: k, label: p.label, start: p.start, equity: D.potEquity(d, k, S.px), halted: !!d.potHalted[k] })),
-    positions: Object.values(d.pos).map((p) => ({ ...p, own: D.setAside(p), stop: D.stopNow(p, marketShut(now)), price: S.px[p.coin], pnl: D.openPnl(p, S.px[p.coin]), net: D.openPnl(p, S.px[p.coin]) - p.fee + p.funding, closesBy: Math.min(p.exitBy ?? Infinity, D.POTS[p.pot].maxHours ? p.opened + D.POTS[p.pot].maxHours * HOUR : Infinity), r: (p.side * p.qty * (S.px[p.coin] - p.entry)) / p.risk })),
+    positions: Object.values(d.pos).map((p) => ({ ...p, own: D.setAside(p), stop: D.stopNow(p, marketShut(now, p.coin)), price: S.px[p.coin], pnl: D.openPnl(p, S.px[p.coin]), net: D.openPnl(p, S.px[p.coin]) - p.fee + p.funding, closesBy: Math.min(p.exitBy ?? Infinity, D.POTS[p.pot].maxHours ? p.opened + D.POTS[p.pot].maxHours * HOUR : Infinity), r: (p.side * p.qty * (S.px[p.coin] - p.entry)) / p.risk })),
     plans: Object.values(d.plans), trades: [...d.trades].reverse(), setups: d.setups, lessons: S.lessons, chat: S.chat, chart: S.chart, news: S.news, usage: S.usage, meetings: [...C.fixedMeetings(now).filter((m) => m.t > now).slice(0, 3), ...S.extra.filter((m) => m.t > now).map((m) => ({ ...m, extra: true }))].sort((a, b) => a.t - b.t), alarm: S.alarm, alerts: S.alerts.slice(-10), watch: { now: watching, feeds: Object.keys(FEEDS).length + 1, answering: Object.values(feeds).filter((f) => now - f.ok < 10 * 6e4).length, lastRead: Math.max(0, ...Object.values(feeds).map((f) => f.ok)), lastJudged, lastHour: readToday.filter((r) => now - r[0] < HOUR).reduce((s, r) => s + r[1], 0) },
     calendar: C.upcoming(calendar(), now), undated: C.UNDATED, research: { trials: lab?.trials ?? FINDINGS.trials, findings: FINDINGS.results, ideas: lab?.ideas ?? [] }, skeptic: D.shadowScore(S.shadows), followed: S.shadows.slice(-60).map(({ coin, pot, side, accepted, state, r, made }) => ({ coin, pot, side, accepted, state, r, made })), paths: D.planPaths(d, S.shadows, 7), refused: S.refusals.filter((x) => x.by === "code"), heat: heat(), odds: { polymarket: ODDS.poly?.rows.length ?? 0, kalshi: ODDS.kalshi?.rows.length ?? 0, t: ODDS.poly?.t ?? null }, scan: { read: Object.values(SCAN).filter((x) => now - x.t < 1.5 * HOUR).length, of: Object.values(S.universe).filter(liquid).length, best: best(SCAN, now, 8).map((x) => ({ coin: x.coin, ...scanView(x.found) })) }, wider: wider(), curve: S.curve, events: S.events };
 };
@@ -568,7 +582,7 @@ const server = createServer(async (q, r) => {
 server.on("error", (e) => { console.error(e.code === "EADDRINUSE" ? `Port ${PORT} is taken: the bot is probably already running.` : e); process.exit(1); });
 server.listen(PORT, "127.0.0.1", async () => {
   writeFileSync(`${DIR}/pid`, String(process.pid));
-  log({ type: "start", what: `bot ${S.version} started, page on http://localhost:${PORT}` });
+  log({ type: "start", rules: D.RULES, what: `bot ${S.version} started, page on http://localhost:${PORT}` });
   startStream();
   for (;;) {
     try { await tick(); lastError = ""; }

@@ -26,11 +26,11 @@ const refused = (o) => { const r = D.checkPlan(raw(o), px, T); assert.ok(r.error
 const turbo = { pot: "turbo", leverage: 40, stop: 99, target: 104 };
 
 test("pots add up to the account", () => { near(D.equity(D.newDesk(), px), 1000); });
-test("a stop-out loses the planned share of its pot, costs included", () => {
-  for (const [pot, strength, loss] of [["long", "normal", 30], ["long", "strong", 35], ["day", "normal", 24], ["day", "strong", 30]]) {
-    const d = D.newDesk(), e = D.open(d, plan({ pot, strength }), px, T); assert.equal(e.type, "open");
+test("a stop-out loses the planned share of its pot, never more than 1.5% of the account, costs included", () => {
+  for (const [pot, strength, loss, more = 0] of [["long", "normal", 15], ["long", "strong", 15], ["day", "normal", 15], ["day", "strong", 15], ["long", "normal", 30, 2000], ["day", "strong", 30, 2000]]) {
+    const d = D.newDesk(); d.cash.turbo += more; const base = 1000 + more, e = D.open(d, plan({ pot, strength }), px, T); assert.equal(e.type, "open");
     const [c] = D.watch(d, { ...px, BTC: 95 }, T); assert.equal(c.why, "stop"); near(c.net, -loss, 0.05); near(c.r, -1, 0.01);
-    near(D.equity(d, px), 1000 + c.net);
+    near(D.equity(d, px), base + c.net);
   }
 });
 test("a target pays at least twice the loss and fills at the target price", () => {
@@ -42,7 +42,7 @@ test("a long-term stop needs room: 10%, or three normal days in a calm market", 
   assert.equal(check().plan.room, 0.1); assert.match(check({ stop: 91 }).error, /at least 10\.0%/); assert.ok(check({ stop: 95.5, target: 110 }, { BTC: 0.015 }).plan);
   assert.match(check({ stop: 95 }, {}).error, /10\.0%/); // no daily history
   assert.match(check({ entry: { type: "zone", lo: 98, hi: 101 }, stop: 90 }).error, /too close for a long/); assert.ok(check({ side: "short", stop: 110, target: 80 }).plan); assert.ok(check({ pot: "day", stop: 95 }).plan);
-  const d = D.newDesk(); D.open(d, check().plan, px, T); const p = d.pos["long|BTC"]; near(D.exposure(d, px, "long"), 30 / 0.1013, 0.1);
+  const d = D.newDesk(); D.open(d, check().plan, px, T); const p = d.pos["long|BTC"]; near(D.exposure(d, px, "long"), 15 / 0.1013, 0.1);
   assert.equal(D.tighten(p, 95, 100), false); assert.equal(D.tighten(p, 107, 120), true); assert.equal(D.tighten(p, 100, 120), false);
 });
 test("a stock stop gets 1% more room while the real market is closed, high leverage and crypto do not", () => {
@@ -78,7 +78,7 @@ test("an entry that waits too far from the price is refused, by the normal daily
 test("a fill too far from the plan is refused", () => { const p = plan(), d = D.newDesk(); assert.match(D.open(d, p, { ...px, BTC: 108 }, T).why, /reward/); });
 test("turbo: isolated stake, liquidation, and never a loss above the stake", () => {
   const d = D.newDesk(), e = D.open(d, plan(turbo), px, T);
-  near(e.stake, 20); near(e.notional, 800); near(d.pos["turbo|BTC"].liq, 98.75);
+  near(e.stake, 20); near(e.notional, 800); near(d.pos["turbo|BTC"].liq, 100 - 1.25 / 0.9875);
   const [c] = D.watch(d, { ...px, BTC: 60 }, T); assert.equal(c.why, "liquidated"); assert.ok(c.net >= -20 - e.fee - 1e-9 && c.net < -10, String(c.net)); near(D.equity(d, px), 1000 + c.net);
 });
 test("turbo: leverage follows the exchange, and the stop must sit before liquidation", () => {
@@ -95,7 +95,7 @@ test("leverage caps: long pot 2x, day pot 4x, turbo stakes at most half the pot"
 });
 test("size shrinks in a drawdown", () => {
   assert.deepEqual([0, 0.099, 0.1, 0.15, 0.19].map(D.brake), [1, 1, 0.5, 0.25, 0.25]);
-  const d = D.newDesk(); d.peak = 1130; near(D.open(d, plan(), px, T).risk, 15);
+  const d = D.newDesk(); d.peak = 1130; near(D.open(d, plan(), px, T).risk, 7.5);
 });
 test("one position per pot and market, other pots stay free", () => {
   const d = D.newDesk(); D.open(d, plan(), px, T); assert.equal(D.open(d, plan(), px, T).type, "refused"); assert.equal(D.open(d, plan({ pot: "day" }), px, T).type, "open");
@@ -232,7 +232,7 @@ test("link: finds the usual move per 1% of the index, and says nothing on short 
 });
 test("every market has a cost and a leverage limit, and SP500 stays at 40x or less", () => {
   for (const c of Object.keys(D.COINS)) { assert.ok(D.cost(c) > 0 && D.EXCHANGE_LEV[c] >= 10, c); assert.ok(D.liqDistance(c, D.leverageOf(c, 40)) > 0.01, c); }
-  assert.equal(D.leverageOf("xyz:SP500", 50), 40); assert.equal(D.leverageOf("HYPE", 40), 10); near(D.liqDistance("xyz:SP500", 40), 0.015);
+  assert.equal(D.leverageOf("xyz:SP500", 50), 40); assert.equal(D.leverageOf("HYPE", 40), 10); near(D.liqDistance("xyz:SP500", 40), 0.015 / 0.99);
 });
 
 test("fixed meetings follow the New York clock, also in summer, on short days and at weekends", () => {
@@ -267,7 +267,7 @@ test("stocks outside the 11: only with data, high leverage up to the limit of th
   assert.match(D.checkPlan(turbo, p, T, { "xyz:USAR": undefined }).error, /leverage limit/);
   assert.match(D.checkPlan({ ...turbo, stop: 95 }, p, T, { "xyz:USAR": 10 }).error, /liquidation/);
   const t = D.checkPlan(turbo, p, T, { "xyz:USAR": 10 }).plan, td = D.newDesk(); assert.equal(t.leverage, 10); assert.equal(D.open(td, t, p, T).type, "open");
-  near(td.pos["turbo|xyz:USAR"].liq, 95); assert.equal(D.watch(td, { ...p, "xyz:USAR": 90 }, T + H)[0].why, "liquidated"); assert.ok(D.potEquity(td, "turbo", p) > 170);
+  near(td.pos["turbo|xyz:USAR"].liq, 100 - 5 / 0.95); assert.equal(D.watch(td, { ...p, "xyz:USAR": 90 }, T + H)[0].why, "liquidated"); assert.ok(D.potEquity(td, "turbo", p) > 170);
   const { plan } = D.checkPlan(raw, p, T, { "xyz:USAR": 10 }), d = D.newDesk(); assert.equal(D.open(d, plan, p, T).type, "open");
   assert.ok(Number.isFinite(D.equity(d, p)));
   const [e] = D.watch(d, { ...p, "xyz:USAR": 94 }, T + H); assert.equal(e.why, "stop"); assert.ok(e.net < 0 && Number.isFinite(D.equity(d, px)));
@@ -489,3 +489,73 @@ test("a visitor can write nothing but a signature, and only as JSON", async () =
   assert.equal(await go("POST", "/api/sign", { "content-type": "text/plain" }), 400); assert.equal(await go("POST", "/api/state", {}), 405); assert.equal(await go("POST", "/hide", { "content-type": "application/json" }), 405);
 });
 test("the page script parses", () => { for (const [, js] of readFileSync(new URL("./room.html", import.meta.url), "utf8").matchAll(/<script>([\s\S]*?)<\/script>/g)) new Script(js); }); // two names that clash leave an empty page
+
+// Rules v5. The numbers in brackets are the scenarios of the owner's review, section 18.
+const STOCK = "xyz:TSLA", FRI = Date.parse("2026-12-18T20:00:00Z"), small = { pot: "day", stop: 99.3, target: 102 }; // a near stop, where the leverage limit of the pot decides the size
+test("size [1]: a no from the skeptic and a drawdown cut the size that would really open, also with a near stop", () => {
+  const size = (o = {}, peak = 1000) => { const d = D.newDesk(); d.peak = peak; return D.open(d, { ...plan(small), ...o }, px, T).notional; };
+  const normal = size(); near(normal, 1200);
+  near(size({ doubt: "x" }), normal / 2); near(size({}, 1130), normal / 2); near(size({}, 1190), normal / 4); near(size({ doubt: "x" }, 1130), normal / 4);
+  const t = D.newDesk(), h = D.newDesk(), a = D.open(t, plan(turbo), px, T), b = D.open(h, { ...plan(turbo), doubt: "x" }, px, T); near(b.stake, a.stake / 2);
+  const poor = D.newDesk(); poor.cash.day = 5; assert.match(D.open(poor, { ...plan(small), doubt: "x" }, px, T).why, /no size left/);
+});
+test("size [3]: a stock held through a closure is sized for its wider stop, and one that ends before it is not", () => {
+  const go = (closes, o = {}) => { const d = D.newDesk(), e = D.open(d, plan({ coin: STOCK, ...o }), px, T, closes); return { d, e }; };
+  const { d, e } = go(true); near(e.maxRisk, 15, 0.01); assert.ok(e.risk < 13);
+  assert.deepEqual(D.watch(d, { ...px, [STOCK]: 94.01 }, T, true), []); const [c] = D.watch(d, { ...px, [STOCK]: 94 }, T, true); near(c.net, -15, 0.05);
+  near(go(false).e.risk, 15, 0.01); near(go(true, { coin: "BTC" }).e.risk, 15, 0.01);
+});
+test("size [10, 11]: all stops together never cost more than 6% of the account", () => {
+  const d = D.newDesk(), coins = Object.keys(D.COINS); const no = [];
+  for (const pot of ["long", "day"]) for (const coin of coins) { const e = D.open(d, plan({ coin, pot }), px, T, true); if (e.type === "refused") no.push(e.why); assert.ok(D.heat(d) <= 0.06 * D.equity(d, px) + 0.1, String(D.heat(d))); }
+  assert.ok(no.some((w) => /all stops together/.test(w)), no.join()); const before = D.equity(d, px), n = Object.keys(d.pos).length; assert.ok(n >= 3);
+  D.watch(d, Object.fromEntries(coins.map((c) => [c, D.COINS[c] === "crypto" ? 95 : 94])), T, true); assert.deepEqual(d.pos, {}); assert.ok(before - D.equity(d, px) <= 60, String(before - D.equity(d, px)));
+  const safe = D.newDesk(); D.open(safe, plan(), px, T); const was = D.heat(safe); safe.pos["long|BTC"].stop = 101; assert.ok(was > 14 && D.heat(safe) === 0); // a stop in profit frees the room
+});
+test("positions from before v5 keep their fee, and count with the wider stop", () => {
+  const d = D.newDesk(); D.open(d, plan({ coin: STOCK }), px, T); const p = d.pos[`long|${STOCK}`]; delete p.wide; delete p.rules; near(D.atRisk(p), p.qty * (6 + 0.22)); // stop 5 away, one more for the closure
+  const [c] = D.watch(d, { ...px, [STOCK]: 90 }, T); assert.equal(c.rules, "v4"); near(c.costs, p.qty * 0.0011 * 190); assert.equal(c.fees, undefined);
+});
+test("fees come from the exchange: growth mode, normal stock markets and crypto", () => {
+  near(D.feeRate({ name: "BTC" }), 0.00045); near(D.feeRate({ name: "xyz:NVDA", growthMode: "enabled", deployerFeeScale: "1.0" }), 0.00009); near(D.feeRate({ name: "xyz:GOLD", deployerFeeScale: "1.0" }), 0.0009);
+  near(D.feeRate({ name: "xyz:X", deployerFeeScale: "0.5" }), 0.000675); assert.equal(D.feeRate({ name: "xyz:X", deployerFeeScale: "x" }), null);
+  const at = (o) => D.checkPlan(raw({ coin: STOCK, ...o }), px, T, {}, null, { [STOCK]: 0.00009 }); const { plan: p } = at(); assert.equal(p.fee1, 0.00009);
+  assert.match(at({ pot: "day", stop: 99, target: 105 }).error, /at least 1\.10%/); // cheap fees do not bring the stops closer
+  const d = D.newDesk(); D.open(d, p, px, T); const [c] = D.watch(d, { ...px, [STOCK]: 95 }, T); near(c.fees + c.slippage, c.costs); near(c.slippage / c.fees, 0.0003 / 0.00009); near(c.net, (c.price - 100) * (c.risk / (5 + 0.078)) - c.costs, 1e-3);
+});
+test("funding uses the price of its own hour, and a second run of the same hours adds nothing [12]", () => {
+  const rates = [{ time: T + 40, rate: 0.01 }, { time: T + H + 3, rate: 0.01 }, { time: T + 9 * H, rate: 0.01 }], bars = [[T - H, 1, 1, 1, 90], [T, 1, 1, 1, 110]], r = D.atHour(rates, bars);
+  assert.deepEqual(r.map((x) => x.px), [90, 110, undefined]); const d = D.newDesk(); D.open(d, plan(), px, T); const q = d.pos["long|BTC"].qty, c = d.cash.long;
+  D.fund(d, "BTC", r, 100); near(c - d.cash.long, q * 0.01 * (90 + 110 + 100)); D.fund(d, "BTC", r, 100); near(c - d.cash.long, q * 3);
+});
+test("thesis and order: a zone that reaches a worse price than the thesis names is refused", () => {
+  const live = { ...px, BTC: 49300 }, go = (o) => D.checkPlan(raw({ pot: "day", stop: 48700, target: 51000, entry: { type: "zone", lo: 49230, hi: 49370 }, ...o }), live, T);
+  assert.match(go({ basis: { lo: 49246, hi: 49265 } }).error, /reaches 49370, but the thesis names 49246 to 49265/); // the real case of 2026-12-27
+  assert.ok(go({ basis: { lo: 49230, hi: 49365 } }).plan); assert.ok(go({ basis: { lo: null, hi: null } }).plan); assert.ok(go({}).plan);
+  assert.match(go({ side: "short", stop: 49900, target: 47000, basis: { lo: 49340, hi: 49370 } }).error, /reaches 49230/);
+});
+test("closures [25]: futures markets close later and open earlier than stocks, crypto has no name here", () => {
+  const at = (t, stock) => { const g = C.longClosure(Date.parse(t), stock); return [new Date(g.from).toISOString(), new Date(g.to).toISOString()]; };
+  assert.deepEqual(at("2027-01-06T12:00Z", true), ["2027-01-08T21:00:00.000Z", "2027-01-11T14:30:00.000Z"]); assert.deepEqual(at("2027-01-06T12:00Z", false), ["2027-01-08T22:00:00.000Z", "2027-01-10T23:00:00.000Z"]);
+  assert.deepEqual(at("2026-12-30T12:00Z", false), ["2026-12-31T22:00:00.000Z", "2027-01-03T23:00:00.000Z"]); // New Year's Day is a Friday
+  const d = D.newDesk(); for (const coin of [STOCK, "xyz:GOLD"]) D.open(d, plan({ coin }), px, T); // one stop per market, each with its own hours
+  assert.deepEqual(D.watch(d, { ...px, [STOCK]: 94.5, "xyz:GOLD": 94.5 }, T, (c) => c === STOCK).map((e) => e.coin), ["xyz:GOLD"]);
+});
+test("plan id and rules go from the plan to the trade and its followed copy [23]", () => {
+  const p = { ...plan(), id: "P7" }, d = D.newDesk(), e = D.open(d, p, px, T + H); assert.deepEqual([e.id, e.rules, e.priceAtPlan, e.waitedMinutes], ["P7", D.RULES, 100, 60]);
+  const [c] = D.watch(d, { ...px, BTC: 95 }, T); assert.deepEqual([c.id, c.rules, c.firstStop], ["P7", D.RULES, 95]); assert.equal(D.newShadow(p, true, "", T).id, "P7");
+});
+test("a followed plan waits like a real one while the spread is wide or news blocks it", () => {
+  const s = D.newShadow(plan({ entry: { type: "zone", lo: 99, hi: 101 } }), true, "", T); D.stepShadow(s, px, T, true); assert.equal(s.state, "waiting"); D.stepShadow(s, px, T); assert.equal(s.state, "open");
+});
+test("mean and its range: nothing from nothing, the same answer twice, wide for few trades", () => {
+  assert.equal(D.meanRange([]), null); const l = [-1, -1, 2, -1, 1], m = D.meanRange(l); near(m.mean, 0); assert.ok(m.lo < -0.7 && m.hi > 0.7); assert.deepEqual(D.meanRange(l), m);
+});
+test("books [21, 22]: the account equals the start plus every trade's result, and a followed copy earns the same R", () => {
+  const d = D.newDesk(), p = plan({ pot: "day" }), s = D.newShadow(p, true, "", T); D.open(d, p, px, T); D.stepShadow(s, px, T);
+  D.open(d, plan({ coin: "ETH", side: "short", stop: 105, target: 85 }), px, T); D.open(d, plan({ ...turbo }), px, T);
+  const books = (at) => near(D.equity(d, at), 1000 + d.trades.reduce((a, x) => a + x.net, 0) + Object.values(d.pos).reduce((a, x) => a + D.openPnl(x, at[x.coin]) - x.fee + x.funding, 0), 1e-9);
+  books(px); for (const x of [d, s.desk]) D.fund(x, "BTC", [{ time: T + H, rate: 0.0002 }], 100); D.fund(d, "ETH", [{ time: T + H, rate: 0.0002 }], 100); books({ ...px, BTC: 100.5, ETH: 97 });
+  const end = { ...px, BTC: 94, ETH: 97 }; D.watch(d, end, T + 2 * H); D.stepShadow(s, end, T + 2 * H); books(end); assert.equal(d.trades.length, 2);
+  near(s.r, d.trades.find((x) => x.pot === "day").r, 1e-9); near(d.trades[0].net, d.trades[0].side * (d.trades[0].price - 100) * d.trades[0].risk / (d.trades[0].firstStop === 95 ? 5.13 : 1.13) - d.trades[0].costs + d.trades[0].funding, 1e-9);
+});
